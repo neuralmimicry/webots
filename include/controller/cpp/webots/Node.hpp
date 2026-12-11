@@ -124,7 +124,9 @@ namespace webots {
       ZOOM,
       // experimental
       MICROPHONE,
-      RADIO
+      RADIO,
+      // neuralmimicry fork: simulated acoustics
+      ACOUSTICS
     } Type;
 
     virtual void remove();

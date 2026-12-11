@@ -1,4 +1,5 @@
 // Copyright 1996-2024 Cyberbotics Ltd.
+// Copyright 2026 neuralmimicry (acoustics field).
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,6 +15,7 @@
 
 #include "WbWorldInfo.hpp"
 
+#include "WbAcoustics.hpp"
 #include "WbApplicationInfo.hpp"
 #include "WbContactProperties.hpp"
 #include "WbDamping.hpp"
@@ -50,6 +52,7 @@ void WbWorldInfo::init(const WbVersion *version) {
   mPhysicsDisableLinearThreshold = findSFDouble("physicsDisableLinearThreshold");
   mPhysicsDisableAngularThreshold = findSFDouble("physicsDisableAngularThreshold");
   mDefaultDamping = findSFNode("defaultDamping");
+  mAcoustics = findSFNode("acoustics");
   mInkEvaporation = findSFDouble("inkEvaporation");
   mGravity = findSFDouble("gravity");
   mCoordinateSystem = findSFString("coordinateSystem");
@@ -117,6 +120,8 @@ void WbWorldInfo::preFinalize() {
 
   if (defaultDamping())
     defaultDamping()->preFinalize();
+  if (acoustics())
+    acoustics()->preFinalize();
 
   if (!mPhysics->value().isEmpty() || mPhysics->value() != "<none>")
     mPhysicsReceiver = WbReceiver::createPhysicsReceiver();
@@ -146,6 +151,10 @@ void WbWorldInfo::postFinalize() {
 
   if (defaultDamping())
     defaultDamping()->postFinalize();
+  if (acoustics())
+    acoustics()->postFinalize();
+  WbAcoustics::apply(acoustics());
+  connect(mAcoustics, &WbSFNode::changed, this, &WbWorldInfo::updateAcoustics);
 
   connect(mTitle, &WbSFString::changed, this, &WbWorldInfo::titleChanged);
   connect(mGravity, &WbSFDouble::changed, this, &WbWorldInfo::updateGravity);
@@ -189,6 +198,9 @@ void WbWorldInfo::reset(const QString &id) {
   WbNode *const d = mDefaultDamping->value();
   if (d)
     d->reset(id);
+  WbNode *const a = mAcoustics->value();
+  if (a)
+    a->reset(id);
 }
 
 double WbWorldInfo::lineScale() const {
@@ -205,6 +217,14 @@ WbContactProperties *WbWorldInfo::contactProperties(int index) const {
 
 WbDamping *WbWorldInfo::defaultDamping() const {
   return static_cast<WbDamping *>(mDefaultDamping->value());
+}
+
+WbAcoustics *WbWorldInfo::acoustics() const {
+  return static_cast<WbAcoustics *>(mAcoustics->value());
+}
+
+void WbWorldInfo::updateAcoustics() {
+  WbAcoustics::apply(acoustics());
 }
 
 void WbWorldInfo::createWrenObjects() {

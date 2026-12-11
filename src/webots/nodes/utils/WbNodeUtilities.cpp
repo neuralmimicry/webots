@@ -268,6 +268,8 @@ namespace {
       fields = new QStringList();
       *fields << "physics"
               << "Physics"
+              << "acoustics"
+              << "Acoustics"
               << "color"
               << "Color"
               << "contactProperties"
