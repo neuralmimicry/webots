@@ -57,6 +57,10 @@ if [ "${1:-}" = package ]; then
   find webots/bin webots/lib webots/include webots/resources webots/projects \( -name '*.o' -o -name '*.d' \) \
     -not -path '*/build/*' -not -path 'webots/resources/projects/plugins/physics/physics.o' > "$EXCL"
   echo "leaving out $(wc -l < "$EXCL") objects outside build/"
+  # Leave out what upstream's Linux package leaves out, e.g. the Windows-only a4 portal and picaxe robots, whose
+  # sample worlds cannot run here (their controllers are only built on Windows).
+  sed -e '/^[[:space:]]*$/d' -e 's#/$##' -e 's#^#webots/#' \
+    webots/scripts/packaging/omit_in_projects.txt webots/scripts/packaging/omit_in_projects_linux.txt >> "$EXCL"
   tar -cf - --exclude='*/build' --exclude='*/.gitignore' -X "$EXCL" \
     webots/webots webots/webots-controller webots/bin webots/lib webots/include webots/resources \
     webots/projects webots/LICENSE \
