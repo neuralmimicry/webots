@@ -47,7 +47,12 @@ if [ "${1:-}" = package ]; then
   OUT=/w/webots-nm-R2025a-$ARCH.tar.xz
   stamp package
   cd /w
-  tar -cf - --exclude='*/build' --exclude='*.o' --exclude='*.d' --exclude='*/.gitignore' \
+  # Objects stay in the excluded build/ directories. The one object outside them,
+  # resources/projects/plugins/physics/physics.o, is shipped as upstream does: physics plugins link it.
+  stray=$(find webots/bin webots/lib webots/include webots/resources webots/projects \
+    \( -name '*.o' -o -name '*.d' \) -not -path '*/build/*' -not -path 'webots/resources/projects/plugins/physics/physics.o')
+  if [ -n "$stray" ]; then echo "unexpected objects outside build/:"; echo "$stray"; exit 1; fi
+  tar -cf - --exclude='*/build' --exclude='*/.gitignore' \
     webots/webots webots/webots-controller webots/bin webots/lib webots/include webots/resources \
     webots/projects webots/LICENSE \
     | xz -T"$N" -6 > "$OUT.part"
