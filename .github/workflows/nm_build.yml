@@ -1,5 +1,20 @@
 # neuralmimicry build of Webots R2025a + simulated acoustics, for linux/amd64 and linux/arm64.
 #
+# This workflow replaces the upstream Cyberbotics workflows, which are disabled on this fork.
+# It keeps every upstream check that applies to our Linux targets:
+#   sources      <- "Test Sources" (Linux leg: clang-format 14, cppcheck 2.14.2, licence,
+#                   line endings, PEP 8, protos, textures, icons, project structure)
+#   doc          <- "Test Doc"
+#   build        <- "Linux build" webots-build/build (here: build.sh package, Ubuntu 24.04,
+#                   amd64 + arm64, plus the headless acoustics tests and a runtime-library check)
+#   test-suite   <- "Linux build" test-suite (all groups: api, cache, other_api, physics,
+#                   protos, parser, rendering), on both architectures
+#   test-worlds  <- "Linux build" test-worlds (every projects world loads without warnings,
+#                   uses only cached assets, and is saved in the current format)
+#   release      <- "Linux build" GitHub release (here: tags nm-r2025a-*)
+# Not carried over: macOS and Windows builds (not targets of this fork), the *_develop variants
+# and the branch synchroniser (upstream branch maintenance), and the nightly latest-cppcheck run.
+#
 # Every run builds the fork with scripts/neuralmimicry/build.sh in the Ubuntu 24.04 build image,
 # runs the headless acoustics tests, checks the packaged tree's runtime libraries in the runtime
 # image, and uploads webots-nm-R2025a-<arch>.tar.xz (+ .sha256) as a workflow artifact.
@@ -28,6 +43,53 @@ env:
   IMAGE: ghcr.io/neuralmimicry/webots-nm
 
 jobs:
+  sources:
+    name: sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - name: cppcheck 2.14.2 and clang-format 14
+        run: |
+          wget -q https://github.com/danmar/cppcheck/archive/refs/tags/2.14.2.tar.gz
+          tar -xf 2.14.2.tar.gz -C ~/
+          cmake -S ~/cppcheck-2.14.2 -B ~/cppcheck-2.14.2/build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build ~/cppcheck-2.14.2/build --config RelWithDebInfo -j"$(nproc)"
+          echo "$HOME/cppcheck-2.14.2/build/bin" >> "$GITHUB_PATH"
+          pip install clang-format==14.0.6
+      - name: Tests
+        run: |
+          export WEBOTS_HOME=$PWD
+          clang-format --version
+          cppcheck --version
+          cp dependencies/.clang-format-9 .clang-format
+          pip install -r tests/sources/requirements.txt
+          python -m unittest discover -s tests/sources -v
+
+  doc:
+    name: doc
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - name: Tests
+        run: |
+          pip install -r docs/tests/requirements.txt
+          export WEBOTS_HOME=$PWD
+          python -m unittest discover -s docs/tests
+
   build:
     name: build (${{ matrix.arch }})
     strategy:
@@ -110,10 +172,95 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push "$IMAGE:sha-${GITHUB_SHA::8}-${{ matrix.platform }}"
 
+  test-suite:
+    name: test suite (${{ matrix.arch }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: webots
+          submodules: recursive
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: webots-nm-R2025a-${{ matrix.arch }}
+      - name: Extract the packaged build
+        run: |
+          sha256sum -c webots-nm-R2025a-${{ matrix.arch }}.tar.xz.sha256
+          mkdir artifact && tar -I 'xz -T0' -xf webots-nm-R2025a-${{ matrix.arch }}.tar.xz -C artifact
+      - name: Build image
+        run: docker build -t webots-nm-build:r2025a - < webots/scripts/neuralmimicry/Containerfile.build
+      - name: Test suite (all groups)
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w/webots \
+            -e WEBOTS_HOME=/w/artifact/webots -e TESTS_HOME=/w/webots -e BRANCH_HASH=R2025a \
+            -e LIBGL_ALWAYS_SOFTWARE=true -e WEBOTS_DISABLE_SAVE_SCREEN_PERSPECTIVE_ON_CLOSE=true \
+            webots-nm-build:r2025a \
+            sh -c 'xvfb-run -a -s "-screen 0 1280x1024x24" python3 tests/test_suite.py --no-ansi-escape'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-suite-results-${{ matrix.arch }}
+          path: |
+            webots/tests/output.txt
+            webots/tests/webots_stdout.txt
+            webots/tests/webots_stderr.txt
+
+  test-worlds:
+    name: test worlds
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: webots
+          sparse-checkout: |
+            tests/test_worlds.py
+            scripts/neuralmimicry/Containerfile.build
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: webots-nm-R2025a-x86_64
+      - name: Extract the packaged build
+        run: |
+          sha256sum -c webots-nm-R2025a-x86_64.tar.xz.sha256
+          mkdir artifact && tar -I 'xz -T0' -xf webots-nm-R2025a-x86_64.tar.xz -C artifact
+          cp -R artifact/ untouched-artifact/
+      - name: Build image
+        run: docker build -t webots-nm-build:r2025a - < webots/scripts/neuralmimicry/Containerfile.build
+      - name: Update worlds, check warnings and cached assets
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w \
+            -e WEBOTS_HOME=/w/artifact/webots -e LIBGL_ALWAYS_SOFTWARE=true \
+            -e WEBOTS_DISABLE_SAVE_SCREEN_PERSPECTIVE_ON_CLOSE=true \
+            webots-nm-build:r2025a \
+            sh -c 'mkdir -p ~/.cache/Cyberbotics/Webots/assets && xvfb-run -a -s "-screen 0 1280x1024x24" python3 webots/tests/test_worlds.py'
+          sudo chown -R "$(id -u):$(id -g)" artifact
+          if [ "$(diff -qr artifact/ untouched-artifact/ | wc -l)" -ne 0 ]; then
+            echo "Some world and/or wbproj files are not up to date:"; diff -qr artifact/ untouched-artifact/; exit 1
+          fi
+
   release:
     name: release
     if: startsWith(github.ref, 'refs/tags/nm-r2025a-')
-    needs: build
+    needs: [sources, doc, build, test-suite, test-worlds]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
