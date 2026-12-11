@@ -1,4 +1,5 @@
 // Copyright 1996-2024 Cyberbotics Ltd.
+// Copyright 2026 neuralmimicry (simulated acoustics).
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,6 +15,7 @@
 
 #include "WbSoundSource.hpp"
 
+#include "WbAcousticEngine.hpp"
 #include "WbSoundClip.hpp"
 #include "WbSoundEngine.hpp"
 #include "WbVector3.hpp"
@@ -26,7 +28,7 @@
 #include <AL/al.h>
 #endif
 
-WbSoundSource::WbSoundSource() {
+WbSoundSource::WbSoundSource() : mSource(0), mOutputPaused(false), mEmitter(WbAcousticEngine::createEmitter()) {
   if (!WbSoundEngine::openAL())
     return;
   alGenSources(1, &mSource);
@@ -34,6 +36,8 @@ WbSoundSource::WbSoundSource() {
 }
 
 WbSoundSource::~WbSoundSource() {
+  // the emitter is kept by the engine until the sound it already emitted has propagated
+  WbAcousticEngine::releaseEmitter(mEmitter);
   if (!WbSoundEngine::openAL())
     return;
   alSourceStop(mSource);
@@ -41,48 +45,48 @@ WbSoundSource::~WbSoundSource() {
 }
 
 bool WbSoundSource::isPlaying() const {
-  if (!WbSoundEngine::openAL())
-    return false;
-  ALenum source_state;
-  alGetSourcei(mSource, AL_SOURCE_STATE, &source_state);
-  return (source_state == AL_PLAYING);
+  return mEmitter->isPlaying();
 }
 
 bool WbSoundSource::isStopped() const {
-  if (!WbSoundEngine::openAL())
-    return false;
-  ALenum source_state;
-  alGetSourcei(mSource, AL_SOURCE_STATE, &source_state);
-  return (source_state == AL_STOPPED);
+  return !mEmitter->isPlaying();
 }
 
 bool WbSoundSource::isPaused() const {
-  if (!WbSoundEngine::openAL())
-    return false;
-  ALenum source_state;
-  alGetSourcei(mSource, AL_SOURCE_STATE, &source_state);
-  return (source_state == AL_PAUSED);
+  return mOutputPaused;
 }
 
 void WbSoundSource::play() {
+  if (mOutputPaused) {
+    // resume the output after a simulation pause: the simulated voice continued with the simulation time
+    mOutputPaused = false;
+    if (!mEmitter->isPlaying())
+      mEmitter->play();
+  } else
+    mEmitter->play();
   if (!WbSoundEngine::openAL())
     return;
   alSourcePlay(mSource);
 }
 
 void WbSoundSource::stop() {
+  mOutputPaused = false;
+  mEmitter->stop();
   if (!WbSoundEngine::openAL())
     return;
   alSourceStop(mSource);
 }
 
 void WbSoundSource::pause() {
+  // pausing only concerns the audio output: the simulated voice follows the simulation time
+  mOutputPaused = mEmitter->isPlaying();
   if (!WbSoundEngine::openAL())
     return;
   alSourcePause(mSource);
 }
 
 void WbSoundSource::setLooping(bool loop) {
+  mEmitter->setLooping(loop);
   if (!WbSoundEngine::openAL())
     return;
   if (loop)
@@ -92,39 +96,58 @@ void WbSoundSource::setLooping(bool loop) {
 }
 
 void WbSoundSource::setSoundClip(const WbSoundClip *clip) {
-  if (!WbSoundEngine::openAL())
+  mOutputPaused = false;
+  mEmitter->setClip(clip);
+  if (!WbSoundEngine::openAL() || !clip)
     return;
   alSourcei(mSource, AL_BUFFER, clip->openALBuffer());
 }
 
 void WbSoundSource::setPitch(double pitch) {
+  mEmitter->setPitch(pitch);
   if (!WbSoundEngine::openAL())
     return;
   alSourcef(mSource, AL_PITCH, pitch);
 }
 
 void WbSoundSource::setGain(double gain) {
+  mEmitter->setGain(gain);
   if (!WbSoundEngine::openAL())
     return;
   alSourcef(mSource, AL_GAIN, gain);
 }
 
 void WbSoundSource::setPosition(const WbVector3 &pos) {
+  mEmitter->setPosition(pos);
   if (!WbSoundEngine::openAL())
     return;
   alSource3f(mSource, AL_POSITION, pos.x(), pos.y(), pos.z());
 }
 
 void WbSoundSource::setVelocity(const WbVector3 &v) {
+  mEmitter->setVelocity(v);
   if (!WbSoundEngine::openAL())
     return;
   alSource3f(mSource, AL_VELOCITY, v.x(), v.y(), v.z());
 }
 
 void WbSoundSource::setDirection(const WbVector3 &dir) {
+  mEmitter->setDirection(dir);
   if (!WbSoundEngine::openAL())
     return;
   alSource3f(mSource, AL_DIRECTION, dir.x(), dir.y(), dir.z());
+}
+
+void WbSoundSource::setSoundLevel(double dbSpl) {
+  mEmitter->setSoundLevel(dbSpl);
+}
+
+void WbSoundSource::setPattern(double a) {
+  mEmitter->setPattern(a);
+}
+
+void WbSoundSource::setOwner(const WbSolid *solid) {
+  mEmitter->setOwner(solid);
 }
 
 #ifdef __APPLE__
