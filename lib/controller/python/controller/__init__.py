@@ -37,6 +37,7 @@ from controller.position_sensor import PositionSensor          # noqa
 from controller.radar import Radar                             # noqa
 from controller.radar_target import RadarTarget                # noqa
 from controller.range_finder import RangeFinder                # noqa
+from controller.microphone import Microphone                   # noqa
 from controller.receiver import Receiver                       # noqa
 from controller.robot import Robot                             # noqa
 from controller.skin import Skin                               # noqa
