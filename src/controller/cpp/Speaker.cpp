@@ -54,3 +54,11 @@ void Speaker::speak(const std::string &text, double volume) {
 bool Speaker::isSpeaking() const {
   return wb_speaker_is_speaking(getTag());
 }
+
+void Speaker::streamSamples(const float *samples, int count, int sampleRate) {
+  wb_speaker_stream_samples(getTag(), samples, count, sampleRate);
+}
+
+int Speaker::getStreamQueue() const {
+  return wb_speaker_get_stream_queue(getTag());
+}

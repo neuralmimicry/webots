@@ -293,9 +293,11 @@
 #define C_SPEAKER_SET_ENGINE 3
 #define C_SPEAKER_SET_LANGUAGE 4
 #define C_SPEAKER_SPEAK 5
+#define C_SPEAKER_STREAM 8  // neuralmimicry fork: PCM samples streamed by the controller
 // sim -> ctr
 #define C_SPEAKER_SOUND_OVER 6
 #define C_SPEAKER_SPEAK_OVER 7
+#define C_SPEAKER_STREAM_QUEUE 9  // neuralmimicry fork: samples still queued in the stream
 
 // Propeller device
 // ctr -> sim
