@@ -1,8 +1,9 @@
 #!/bin/bash
 # Populate the Webots source tree with distribution-provided dependencies (Qt 6, OIS, SVOX pico,
 # assimp, OpenAL) instead of the prebuilt linux64 (x86_64-only) archives from cyberbotics.com.
-# Used for linux/aarch64 builds (tested on Ubuntu 24.04: Qt 6.4.2, OIS 1.3, assimp 5.3).
-# Required packages: qt6-base-dev qt6-base-dev-tools qt6-websockets-dev libqt6opengl6-dev
+# Used for linux/aarch64 builds, and for every build of scripts/neuralmimicry (Ubuntu 24.04: Qt 6.4.2, OIS 1.3,
+# assimp 5.3; Ubuntu 26.04: Qt 6.10.2, OIS 1.3, assimp 6.0).
+# Required packages: qt6-base-dev qt6-base-dev-tools qt6-websockets-dev libqt6opengl6-dev (part of qt6-base-dev on 26.04)
 #   qt6-declarative-dev qt6-l10n-tools libois-dev libttspico-dev libassimp-dev libopenal-dev
 
 set -e

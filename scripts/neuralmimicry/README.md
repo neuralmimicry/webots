@@ -1,14 +1,14 @@
 # neuralmimicry Webots build (R2027a + simulated acoustics)
 
-This builds the fork in a container from Ubuntu 24.04 packages. The same files work on linux/amd64 and linux/arm64.
+This builds the fork in a container from Ubuntu packages. The same files work on linux/amd64 and linux/arm64, and on Ubuntu 24.04 (the default) and 26.04.
 
 Branch `nm-r2027a` is upstream R2027a plus the fork's changes. The previous base, `nm-r2025a` (release `nm-r2025a-acoustics-1`), is kept for rollback.
 
 | File | Purpose |
 |---|---|
 | `Containerfile.build` | Build image, `localhost/webots-nm-build:r2027a`. It also runs the headless tests. |
-| `build.sh` | Builds the core, the controller libraries (C, C++, Python and Java), `resources/` and every project incrementally in the checkout, like upstream's release target. With `package`, it also writes `webots-nm-R2027a-<arch>.tar.xz` and its `.sha256`. |
-| `Containerfile.runtime` | Headless runtime image with the tarball at `/usr/local/webots`, plus Xvfb, Mesa, Python 3 and ffmpeg. |
+| `build.sh` | Builds the core, the controller libraries (C, C++, Python and Java), `resources/` and every project incrementally in the checkout, like upstream's release target. With `package`, it also writes `webots-nm-R2027a-<arch>.tar.xz` (`webots-nm-R2027a-<arch>-ubuntu26.04.tar.xz` in the 26.04 image) and its `.sha256`. |
+| `Containerfile.runtime` | Headless runtime image with the tarball at `/usr/local/webots`, plus Xvfb, Mesa, Python 3 and ffmpeg. Its package list is also what a native install needs. |
 
 ## Build
 
@@ -41,6 +41,17 @@ podman run --rm --network=none -v "$PWD/..:/w" -w /w/webots/tests -e WEBOTS_HOME
 ```
 
 Run `xvfb-run` under a shell, as above, and not as the container's PID 1: as PID 1, it never gets the ready signal from Xvfb.
+
+## Ubuntu 26.04
+
+The 24.04 tarballs link Ubuntu 24.04's libraries, among them `libassimp.so.5`, which 26.04 does not have (it ships assimp 6 and Qt 6.10), so they do not run natively on 26.04. For a host that runs 26.04 natively, such as sm00, build in a 26.04 image:
+
+```sh
+podman build --network=host --build-arg BASE=docker.io/library/ubuntu:26.04 \
+  -t localhost/webots-nm-build:r2027a-ubuntu26.04 -f scripts/neuralmimicry/Containerfile.build .
+```
+
+Then run `build.sh package` in that image as above. It writes `webots-nm-R2027a-x86_64-ubuntu26.04.tar.xz`. For its runtime image, or a native install, use `Containerfile.runtime` with the same `BASE`. CI builds this tarball too, runs the acoustics tests and a smoke run on it, and releases it with the 24.04 ones; the full test suite and the images use the 24.04 builds.
 
 ## linux/arm64
 
@@ -78,7 +89,7 @@ To select this build instead (not deployed):
    - `simulation_environment_webots_tarball_sha256`.
 
    The task then unpacks the tarball to `/opt/webots-nm/<tag>/webots` and sets `simulation_environment_webots_home_dir` to that path. `WEBOTS_HOME` already follows that variable.
-3. A native install needs the runtime libraries listed in `Containerfile.runtime` on the host, which must run Ubuntu 24.04. Otherwise, run the service in the runtime image with `WEBOTS_HOME=/usr/local/webots`.
+3. A native install needs the tarball built for the host's Ubuntu release (`webots-nm-R2027a-x86_64-ubuntu26.04.tar.xz` on 26.04 hosts such as sm00, `webots-nm-R2027a-<arch>.tar.xz` on 24.04) and the runtime libraries listed in `Containerfile.runtime` for that release. Otherwise, run the service in the runtime image with `WEBOTS_HOME=/usr/local/webots`.
 4. Worlds opt in to non-default acoustics with `WorldInfo { acoustics Acoustics { ... } }`. Microphones start hearing once a controller enables them. Worlds without microphones cost nothing extra.
 5. Web sound needs no change to the Webots page served by cyberbotics.com. `webots_service/app.py` serves `resources/web/wwi/AcousticListener.js` and adds a sound button that connects it to the same stream URL. See `docs/reference/acoustics.md`, "Web Viewers".
 

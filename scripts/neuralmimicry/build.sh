@@ -21,10 +21,12 @@
 #     podman run --rm --network=host -e JOBS=6 -v "$PWD/..:/w" -w /w/webots \
 #     localhost/webots-nm-build:r2027a scripts/neuralmimicry/build.sh [package]
 #
-# Incremental: objects stay in the checkout. Same script on linux/amd64 and linux/arm64 (the
-# dependencies come from Ubuntu packages, WEBOTS_SYSTEM_DEPENDENCIES=1).
-# With "package": also writes /w/webots-nm-<version>-<arch>.tar.xz, the version coming from resources/version.txt
-# (e.g. webots-nm-R2027a-x86_64.tar.xz; extracts to webots/, install as /usr/local/webots), and its .sha256.
+# Incremental: objects stay in the checkout. Same script on linux/amd64 and linux/arm64, Ubuntu 24.04 and 26.04
+# (the dependencies come from Ubuntu packages, WEBOTS_SYSTEM_DEPENDENCIES=1).
+# With "package": also writes /w/webots-nm-<version>-<arch>[-<os>].tar.xz and its .sha256. The version comes from
+# resources/version.txt; <os> is added for builds on another release than Ubuntu 24.04. For example
+# webots-nm-R2027a-x86_64.tar.xz, or webots-nm-R2027a-x86_64-ubuntu26.04.tar.xz in the Ubuntu 26.04 build image.
+# The tarball extracts to webots/; install it as /usr/local/webots.
 set -euo pipefail
 N=${JOBS:-6}
 cd /w/webots
@@ -50,7 +52,12 @@ if [ "${1:-}" = package ]; then
   ARCH=$(uname -m)
   # The release name comes from resources/version.txt (first word, e.g. R2027a)
   VERSION=$(head -n1 resources/version.txt | cut -d' ' -f1)
-  OUT=/w/webots-nm-$VERSION-$ARCH.tar.xz
+  # Ubuntu 24.04 builds are the reference ones; a build on another release names it, e.g.
+  # webots-nm-R2027a-x86_64-ubuntu26.04.tar.xz, because the tarball needs that release's libraries
+  OS=$(. /etc/os-release && echo "$ID$VERSION_ID")
+  SUFFIX=
+  [ "$OS" = ubuntu24.04 ] || SUFFIX=-$OS
+  OUT=/w/webots-nm-$VERSION-$ARCH$SUFFIX.tar.xz
   stamp package
   cd /w
   # Build objects are left out, except resources/projects/plugins/physics/physics.o, which upstream ships
