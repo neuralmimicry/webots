@@ -15,6 +15,7 @@
 #include "WbConcreteNodeFactory.hpp"
 
 #include "WbAccelerometer.hpp"
+#include "WbAcoustics.hpp"
 #include "WbAltimeter.hpp"
 #include "WbAppearance.hpp"
 #include "WbBackground.hpp"
@@ -34,7 +35,6 @@
 #include "WbContactProperties.hpp"
 #include "WbCoordinate.hpp"
 #include "WbCylinder.hpp"
-#include "WbAcoustics.hpp"
 #include "WbDamping.hpp"
 #include "WbDirectionalLight.hpp"
 #include "WbDisplay.hpp"

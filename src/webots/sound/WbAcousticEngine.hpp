@@ -105,7 +105,7 @@ private:
   };
   History *history(int rate);
   float voiceSample(double tau, int rate) const;  // emitted sample at tau seconds after the start of the current block
-  void advance(double dt);                         // advance the voice state by dt seconds
+  void advance(double dt);                        // advance the voice state by dt seconds
 
   uint64_t mId;
   bool mReleased;  // the owner deleted it: kept until its sound has left the history
@@ -145,9 +145,9 @@ public:
   int sampleRate() const { return mSampleRate; }
   void setPattern(double a);
   void setAperture(double aperture) { mAperture = aperture; }  // full cone angle in radians, -1 for no cone
-  void setSensitivity(double dbfs);                             // dBFS for 1 Pa rms on axis
-  void setSelfNoise(double dbSpl);                              // equivalent input noise, <= 0 disables it
-  void setOwner(const WbSolid *solid) { mOwner = solid; }       // its collision geometry does not occlude
+  void setSensitivity(double dbfs);                            // dBFS for 1 Pa rms on axis
+  void setSelfNoise(double dbSpl);                             // equivalent input noise, <= 0 disables it
+  void setOwner(const WbSolid *solid) { mOwner = solid; }      // its collision geometry does not occlude
   void setSeed(uint64_t seed);
 
   // rendered samples (full scale 1.0) not yet taken, oldest first
@@ -230,21 +230,21 @@ class WbAcousticEngine {
 public:
   struct Parameters {
     bool enabled = true;
-    double speedOfSound = 343.0;           // m/s
-    double maxDistance = 50.0;             // m, sources farther away are not rendered
-    double minDistance = 0.02;             // m, near-field clamp of the 1/r law
-    double airAbsorption = 0.15;           // dB/m at 10 kHz
-    bool occlusion = true;                 // ray casts against the collision geometry
-    double occlusionAttenuation = 6.0;     // dB per obstacle
-    double occlusionCutoff = 1500.0;       // Hz, low-pass cut-off behind one obstacle
-    bool reflections = true;               // first-order image sources on static surfaces
-    double reflectionCoefficient = 0.7;    // pressure reflection coefficient
-    double reflectionRange = 10.0;         // m, distance up to which reflecting surfaces are searched
-    double reverberationTime = 0.3;        // s, RT60
-    double reverberationLevel = -18.0;     // dB relative to the direct sound at 1 m
-    double contactSoundLevel = 80.0;       // dB SPL at 1 m of full-scale contact sounds
-    double motorSoundLevel = 55.0;         // dB SPL at 1 m of full-scale motor sounds
-    double bridgeLatency = 0.0;            // s, extra delay applied to remote sources (distributed worlds)
+    double speedOfSound = 343.0;         // m/s
+    double maxDistance = 50.0;           // m, sources farther away are not rendered
+    double minDistance = 0.02;           // m, near-field clamp of the 1/r law
+    double airAbsorption = 0.15;         // dB/m at 10 kHz
+    bool occlusion = true;               // ray casts against the collision geometry
+    double occlusionAttenuation = 6.0;   // dB per obstacle
+    double occlusionCutoff = 1500.0;     // Hz, low-pass cut-off behind one obstacle
+    bool reflections = true;             // first-order image sources on static surfaces
+    double reflectionCoefficient = 0.7;  // pressure reflection coefficient
+    double reflectionRange = 10.0;       // m, distance up to which reflecting surfaces are searched
+    double reverberationTime = 0.3;      // s, RT60
+    double reverberationLevel = -18.0;   // dB relative to the direct sound at 1 m
+    double contactSoundLevel = 80.0;     // dB SPL at 1 m of full-scale contact sounds
+    double motorSoundLevel = 55.0;       // dB SPL at 1 m of full-scale motor sounds
+    double bridgeLatency = 0.0;          // s, extra delay applied to remote sources (distributed worlds)
   };
 
   struct Statistics {
@@ -291,10 +291,10 @@ public:
   static int64_t sampleIndex(double timeMs, int rate);
 
 private:
-  static void renderEmitter(WbAcousticEmitter *emitter, int rate, int64_t n0, int count, double t0);
-  static void renderReceiver(WbAcousticReceiver *receiver, int64_t n0, int count);
-  static void updatePlanes(WbAcousticReceiver *receiver);
-  static int occluders(const WbAcousticEmitter *emitter, const WbAcousticReceiver *receiver);
+  static void renderEmitter(WbAcousticEmitter *e, int rate, int64_t n0, int count, double t0);
+  static void renderReceiver(WbAcousticReceiver *r, int64_t n0, int count);
+  static void updatePlanes(WbAcousticReceiver *r);
+  static int occluders(const WbAcousticEmitter *e, const WbAcousticReceiver *r);
   static void importRemote(double t0, double t1);
   static void exportLocal(double t0, double t1, const std::vector<int> &rates);
   static void purgeEmitters(double timeMs);

@@ -35,13 +35,13 @@
 class WbAcousticBridge {
 public:
   struct Emission {
-    uint64_t id;            // globally unique source id (process id in the high bits)
-    WbVector3 position;     // world coordinates at the end of the block
-    WbVector3 direction;    // acoustic axis
-    double pattern;         // polar pattern coefficient a, g = a + (1 - a) cos(theta)
-    int rate;               // Hz
-    int64_t firstSample;    // global index (simulation time * rate) of samples[0]
-    const float *samples;   // pascals at 1 m on axis; valid during the call (publish) or until the next collect()
+    uint64_t id;           // globally unique source id (process id in the high bits)
+    WbVector3 position;    // world coordinates at the end of the block
+    WbVector3 direction;   // acoustic axis
+    double pattern;        // polar pattern coefficient a, g = a + (1 - a) cos(theta)
+    int rate;              // Hz
+    int64_t firstSample;   // global index (simulation time * rate) of samples[0]
+    const float *samples;  // pascals at 1 m on axis; valid during the call (publish) or until the next collect()
     int count;
   };
 

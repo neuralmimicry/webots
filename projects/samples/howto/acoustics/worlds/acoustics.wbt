@@ -14,16 +14,16 @@ WorldInfo {
   ]
   title "Acoustics"
   basicTimeStep 8
-  acoustics Acoustics {
-    motorSoundLevel 40
-  }
   contactProperties [
     ContactProperties {
     }
   ]
+  acoustics Acoustics {
+    motorSoundLevel 40
+  }
 }
 Viewpoint {
-  orientation -0.38 0.38 0.84 1.74
+  orientation -0.3810684897571042 0.3810684897571042 0.8423619247262304 1.74
   position 0.2 -3.6 3.2
 }
 TexturedBackground {

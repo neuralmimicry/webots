@@ -1,6 +1,6 @@
 ## Acoustics
 
-Derived from [Node](node.md). Added by the neuralmimicry fork of Webots R2025a (simulated acoustics).
+Added by the neuralmimicry fork of Webots R2025a (simulated acoustics).
 
 ```
 Acoustics {
@@ -164,7 +164,7 @@ Buffer semantics:
 - `aperture` is the full cone angle around +x outside which direct sound is not received. -1 means no cone.
 - `selfNoise` adds deterministic Gaussian noise, seeded from `WorldInfo.randomSeed` and the device.
 
-### Speaker additions
+### Speaker Additions
 
 New fields:
 

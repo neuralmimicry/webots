@@ -101,6 +101,10 @@ class TestWorldsWarnings(unittest.TestCase):
                 continue
             if errors and not all((any(message in error for message in self.skippedMessages) for error in errors.splitlines())):
                 problematicWorlds.append(self.worlds[i])
+                unexpected = [error for error in errors.splitlines()
+                              if not any(message in error for message in self.skippedMessages)]
+                # Show what made the world fail (the first lines are enough to diagnose it).
+                problematicWorlds[-1] += '\n\t\t' + '\n\t\t'.join(unexpected[:10])
             if errors and self.crashError in str(errors):
                 crashedWorlds.append(self.worlds[i])
 
