@@ -85,7 +85,8 @@ namespace {
     }
     if (f == 0.0)
       return v[1];
-    return v[1] + 0.5 * f * (v[2] - v[0] + f * (2.0 * v[0] - 5.0 * v[1] + 4.0 * v[2] - v[3] + f * (3.0 * (v[1] - v[2]) + v[3] - v[0])));
+    return v[1] + 0.5 * f *
+                    (v[2] - v[0] + f * (2.0 * v[0] - 5.0 * v[1] + 4.0 * v[2] - v[3] + f * (3.0 * (v[1] - v[2]) + v[3] - v[0])));
   }
 
   double besselI0(double x) {
@@ -100,7 +101,9 @@ namespace {
     return sum;
   }
 
-  inline double clampUnit(double x) { return x < -1.0 ? -1.0 : (x > 1.0 ? 1.0 : x); }
+  inline double clampUnit(double x) {
+    return x < -1.0 ? -1.0 : (x > 1.0 ? 1.0 : x);
+  }
 
   bool pointInsideGeom(dGeomID g, const WbVector3 &p) {
     switch (dGeomGetClass(g)) {
@@ -210,7 +213,7 @@ namespace {
   }
 
   void castRay(RayQuery &q) {
-    WbOdeContext *context = WbOdeContext::instance();
+    const WbOdeContext *context = WbOdeContext::instance();
     if (!context || !context->space())
       return;
     const WbVector3 d = q.to - q.from;
@@ -249,7 +252,8 @@ namespace {
     }
     if (f == 0.0)
       return v[1];
-    return v[1] + 0.5 * f * (v[2] - v[0] + f * (2.0 * v[0] - 5.0 * v[1] + 4.0 * v[2] - v[3] + f * (3.0 * (v[1] - v[2]) + v[3] - v[0])));
+    return v[1] + 0.5 * f *
+                    (v[2] - v[0] + f * (2.0 * v[0] - 5.0 * v[1] + 4.0 * v[2] - v[3] + f * (3.0 * (v[1] - v[2]) + v[3] - v[0])));
   }
 
   inline double onePoleCoefficient(double cutoff, int rate) {
@@ -753,9 +757,8 @@ void WbAcousticEngine::clear() {
     gRay = NULL;
   }
   if (gProfile && gStatistics.pairSteps > 0)
-    fprintf(stderr, "acoustics: %lld steps, %lld pair-steps, %.1f us/step, %.2f us/pair-step\n",
-            (long long)gStatistics.steps, (long long)gStatistics.pairSteps,
-            gStatistics.totalMicroseconds / std::max<int64_t>(1, gStatistics.steps),
+    fprintf(stderr, "acoustics: %lld steps, %lld pair-steps, %.1f us/step, %.2f us/pair-step\n", (long long)gStatistics.steps,
+            (long long)gStatistics.pairSteps, gStatistics.totalMicroseconds / std::max<int64_t>(1, gStatistics.steps),
             gStatistics.totalMicroseconds / gStatistics.pairSteps);
   gStatistics = Statistics();
   gNextProfileReport = 10000.0;
@@ -950,8 +953,8 @@ void WbAcousticEngine::renderReceiver(WbAcousticReceiver *r, int64_t n0, int cou
     const double sourceDirectivity = e->mPattern + (1.0 - e->mPattern) * e->mDirection.dot(-arrival);
     const int obstacles = (gParameters.occlusion && d > 2.0 * minDistance) ? occluders(e, r) : 0;
     const double occlusionGain = obstacles > 0 ? std::pow(10.0, -gParameters.occlusionAttenuation * obstacles / 20.0) : 1.0;
-    const double gain = r->mSensitivityFactor * sourceDirectivity * r->micGain(r->mAxis.dot(arrival)) * occlusionGain /
-                        std::max(d, minDistance);
+    const double gain =
+      r->mSensitivityFactor * sourceDirectivity * r->micGain(r->mAxis.dot(arrival)) * occlusionGain / std::max(d, minDistance);
     const double delay = d * samplesPerMeter;
     double cutoff2 = 0.0;  // 1 / fc^2
     const double absorptionDb = gParameters.airAbsorption * d;
@@ -1190,8 +1193,8 @@ void WbAcousticEngine::step(double timeMs, double timeStepMs) {
   const double t0 = timeMs;
   const double t1 = timeMs + timeStepMs;
   const bool active = isActive();
-  std::vector<int> rates;
   if (active) {
+    std::vector<int> rates;
     for (const WbAcousticReceiver *r : gReceivers) {
       if (r->mEnabled && std::find(rates.begin(), rates.end(), r->mSampleRate) == rates.end())
         rates.push_back(r->mSampleRate);
@@ -1240,9 +1243,11 @@ void WbAcousticEngine::step(double timeMs, double timeStepMs) {
   }
   if (gProfile && active && t1 >= gNextProfileReport) {
     gNextProfileReport = t1 + 10000.0;
-    fprintf(stderr, "acoustics t=%.1fs: %d emitters, %d receivers, %lld steps, %lld pair-steps, %lld rays, %.1f us/step, %.2f us/pair-step\n",
-            t1 * 0.001, gStatistics.emitters, receivers, (long long)gStatistics.steps, (long long)gStatistics.pairSteps,
-            (long long)gStatistics.rayCasts, gStatistics.totalMicroseconds / std::max<int64_t>(1, gStatistics.steps),
-            gStatistics.pairSteps > 0 ? gStatistics.totalMicroseconds / gStatistics.pairSteps : 0.0);
+    fprintf(
+      stderr,
+      "acoustics t=%.1fs: %d emitters, %d receivers, %lld steps, %lld pair-steps, %lld rays, %.1f us/step, %.2f us/pair-step\n",
+      t1 * 0.001, gStatistics.emitters, receivers, (long long)gStatistics.steps, (long long)gStatistics.pairSteps,
+      (long long)gStatistics.rayCasts, gStatistics.totalMicroseconds / std::max<int64_t>(1, gStatistics.steps),
+      gStatistics.pairSteps > 0 ? gStatistics.totalMicroseconds / gStatistics.pairSteps : 0.0);
   }
 }

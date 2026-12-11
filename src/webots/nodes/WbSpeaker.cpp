@@ -23,8 +23,6 @@
 #include "WbNodeUtilities.hpp"
 #include "WbOdeContact.hpp"
 #include "WbOdeGeomData.hpp"
-#include "WbUrl.hpp"
-#include "WbWorld.hpp"
 #include "WbProtoManager.hpp"
 #include "WbProtoModel.hpp"
 #include "WbRobot.hpp"
@@ -33,6 +31,8 @@
 #include "WbSoundEngine.hpp"
 #include "WbSoundSource.hpp"
 #include "WbStandardPaths.hpp"
+#include "WbUrl.hpp"
+#include "WbWorld.hpp"
 
 #include "../../controller/c/messages.h"
 
@@ -249,7 +249,8 @@ double WbSpeaker::contactImpactSpeed() {
     const bool own2 = s2 && (s2 == ownSolids[0] || s2 == ownSolids[1]);
     if (own1 == own2)
       continue;
-    const void *other = own1 ? (s2 ? (const void *)s2 : (const void *)c.g2) : (s1 ? (const void *)s1 : (const void *)c.g1);
+    const void *other = own1 ? (s2 ? static_cast<const void *>(s2) : static_cast<const void *>(c.g2)) :
+                               (s1 ? static_cast<const void *>(s1) : static_cast<const void *>(c.g1));
     touching.insert(other);
     if (mTouching.contains(other))
       continue;  // not a new contact
@@ -259,8 +260,8 @@ double WbSpeaker::contactImpactSpeed() {
       dBodyGetPointVel(b1, c.pos[0], c.pos[1], c.pos[2], v1);
     if (b2)
       dBodyGetPointVel(b2, c.pos[0], c.pos[1], c.pos[2], v2);
-    const double dv = std::sqrt((v1[0] - v2[0]) * (v1[0] - v2[0]) + (v1[1] - v2[1]) * (v1[1] - v2[1]) +
-                                (v1[2] - v2[2]) * (v1[2] - v2[2]));
+    const double dv =
+      std::sqrt((v1[0] - v2[0]) * (v1[0] - v2[0]) + (v1[1] - v2[1]) * (v1[1] - v2[1]) + (v1[2] - v2[2]) * (v1[2] - v2[2]));
     // soft contacts: right after the first contact step the bodies still approach or rebound
     const double depthSpeed = c.depth / (0.001 * WbWorld::instance()->basicTimeStep());
     speed = std::max(speed, std::max(dv, depthSpeed));
