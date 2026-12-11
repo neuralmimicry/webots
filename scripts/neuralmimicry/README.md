@@ -44,6 +44,19 @@ Run `xvfb-run` under a shell, as above, and not as the container's PID 1: as PID
 
 The recipe is the same. Build the image and run `build.sh` on an arm64 host, for example a qc node under Slurm as in `simulation_environment/scripts/dphys/aarch64`. `dependencies/Makefile.linux` selects the Ubuntu packages automatically on non-x86_64 hosts, so no other change is needed. The tarball is `webots-nm-R2025a-aarch64.tar.xz`. 64k-page kernels are fine.
 
+### Known issue: the aarch64 test suite (open)
+
+CI runs the whole test suite on both architectures. On aarch64 it is informational (`continue-on-error`) until this is fixed. Upstream never runs its suite on aarch64.
+
+Observed on run 48839687197 (11 Dec 2026), at commit 24a9625:
+- every test passed;
+- the rendering group recorded `FAILURE: Webots listened on a port that was in use.`, because its Webots stderr lacked the "1234 ... 1235" warning, although the background Webots was still alive;
+- after `Test suite complete`, `test_suite.py` never exited, and the job ran until the timeout.
+
+Leads, none verified yet:
+- the background Webots is started with `stdout`/`stderr` pipes that nothing reads, so it can block once a pipe fills;
+- interpreter exit waits on the non-daemon thread that runs `tail -f` on `output.txt`.
+
 ## Selecting this build in simulation_environment
 
 Production installs stock R2025a from the Cyberbotics apt repository as `/usr/local/webots`, through the `webots_shared_world` role.
