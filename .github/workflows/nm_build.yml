@@ -1,0 +1,142 @@
+# neuralmimicry build of Webots R2025a + simulated acoustics, for linux/amd64 and linux/arm64.
+#
+# Every run builds the fork with scripts/neuralmimicry/build.sh in the Ubuntu 24.04 build image,
+# runs the headless acoustics tests, checks the packaged tree's runtime libraries in the runtime
+# image, and uploads webots-nm-R2025a-<arch>.tar.xz (+ .sha256) as a workflow artifact.
+# Runs that are not pull requests also push the runtime image as
+# ghcr.io/neuralmimicry/webots-nm:sha-<commit>-<arch>.
+# A tag nm-r2025a-* additionally publishes a GitHub release with both tarballs and a multi-arch
+# image ghcr.io/neuralmimicry/webots-nm:<tag>.
+name: neuralmimicry build
+
+on:
+  pull_request:
+    branches: [nm-r2025a]
+  push:
+    branches: [nm-r2025a]
+    tags: ['nm-r2025a-*']
+  workflow_dispatch:
+
+concurrency:
+  group: nm-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/neuralmimicry/webots-nm
+
+jobs:
+  build:
+    name: build (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+            platform: amd64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            platform: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: webots
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Build image
+        run: docker build -t webots-nm-build:r2025a - < webots/scripts/neuralmimicry/Containerfile.build
+
+      - name: Build and package
+        run: |
+          docker run --rm -e JOBS="$(nproc)" -v "$PWD:/w" -w /w/webots webots-nm-build:r2025a \
+            scripts/neuralmimicry/build.sh package
+          sudo chown -R "$(id -u):$(id -g)" .
+          ls -la webots-nm-R2025a-${{ matrix.arch }}.tar.xz*
+
+      - name: Acoustics tests (headless)
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w/webots/tests -e WEBOTS_HOME=/w/webots -e BRANCH_HASH=R2025a \
+            webots-nm-build:r2025a sh -c '
+              for c in acoustics_propagation acoustics_contact speaker; do make -s -C api/controllers/$c release; done &&
+              xvfb-run -a -s "-screen 0 1280x1024x24" python3 test_suite.py --nomake \
+                api/worlds/acoustics_propagation.wbt api/worlds/acoustics_contact.wbt api/worlds/speaker.wbt'
+
+      - name: Runtime image
+        run: |
+          mkdir rtctx
+          cp webots-nm-R2025a-${{ matrix.arch }}.tar.xz rtctx/
+          docker build --build-arg ARCH=${{ matrix.arch }} \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.licenses=Apache-2.0 \
+            --label "org.opencontainers.image.description=Webots R2025a + neuralmimicry simulated acoustics, headless runtime" \
+            -t "$IMAGE:sha-${GITHUB_SHA::8}-${{ matrix.platform }}" \
+            -f webots/scripts/neuralmimicry/Containerfile.runtime rtctx
+          rm -rf rtctx
+
+      - name: Runtime libraries resolve
+        run: |
+          docker run --rm "$IMAGE:sha-${GITHUB_SHA::8}-${{ matrix.platform }}" sh -c '
+            cd /usr/local/webots && missing=0
+            for f in bin/webots-bin lib/webots/*.so* lib/controller/*.so*; do
+              [ -f "$f" ] || continue
+              out=$(LD_LIBRARY_PATH=lib/webots:lib/controller ldd "$f" 2>&1 | grep "not found") && { echo "$f: $out"; missing=1; }
+            done
+            exit $missing'
+
+      - name: Upload tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: webots-nm-R2025a-${{ matrix.arch }}
+          path: webots-nm-R2025a-${{ matrix.arch }}.tar.xz*
+          retention-days: 30
+          compression-level: 0
+
+      - name: Push runtime image
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:sha-${GITHUB_SHA::8}-${{ matrix.platform }}"
+
+  release:
+    name: release
+    if: startsWith(github.ref, 'refs/tags/nm-r2025a-')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Verify checksums
+        working-directory: dist
+        run: sha256sum -c *.sha256
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create "$TAG" -R "${{ github.repository }}" --verify-tag --title "$TAG" \
+              --notes "Webots R2025a + neuralmimicry simulated acoustics. Built by ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Built on Ubuntu 24.04 against system libraries: install natively on Ubuntu 24.04 with the runtime packages in scripts/neuralmimicry/Containerfile.runtime, otherwise use the image ${{ env.IMAGE }}:$TAG."
+          gh release upload "$TAG" -R "${{ github.repository }}" --clobber dist/*
+      - name: Multi-arch image
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:${{ github.ref_name }}" \
+            "$IMAGE:sha-${GITHUB_SHA::8}-amd64" "$IMAGE:sha-${GITHUB_SHA::8}-arm64"
