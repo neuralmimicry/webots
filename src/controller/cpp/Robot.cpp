@@ -45,6 +45,7 @@
 #include <webots/PositionSensor.hpp>
 #include <webots/Radar.hpp>
 #include <webots/RangeFinder.hpp>
+#include <webots/Microphone.hpp>
 #include <webots/Receiver.hpp>
 #include <webots/Skin.hpp>
 #include <webots/Speaker.hpp>
@@ -545,6 +546,9 @@ Device *Robot::getOrCreateDevice(int tag) {
       case WB_NODE_LINEAR_MOTOR:
       case WB_NODE_ROTATIONAL_MOTOR:
         deviceList[otherTag] = createMotor(otherTag);
+        break;
+      case WB_NODE_MICROPHONE:
+        deviceList[otherTag] = new Microphone(otherTag);  // no factory method: keeps the Robot vtable unchanged
         break;
       case WB_NODE_PEN:
         deviceList[otherTag] = createPen(otherTag);

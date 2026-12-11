@@ -39,6 +39,7 @@ static Microphone *microphone_create() {
   mic->aperture = -1.0;
   mic->sensitivity = -1.0;
   mic->sample = NULL;
+  mic->sample_size = 0;
   return mic;
 }
 

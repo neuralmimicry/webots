@@ -114,7 +114,9 @@ typedef enum {
   WB_NODE_ZOOM,
   // experimental
   WB_NODE_MICROPHONE,
-  WB_NODE_RADIO
+  WB_NODE_RADIO,
+  // neuralmimicry fork: simulated acoustics (appended to keep the existing values)
+  WB_NODE_ACOUSTICS
 } WbNodeType;
 
 const char *wb_node_get_name(WbNodeType t);

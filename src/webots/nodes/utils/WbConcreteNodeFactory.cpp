@@ -34,6 +34,7 @@
 #include "WbContactProperties.hpp"
 #include "WbCoordinate.hpp"
 #include "WbCylinder.hpp"
+#include "WbAcoustics.hpp"
 #include "WbDamping.hpp"
 #include "WbDirectionalLight.hpp"
 #include "WbDisplay.hpp"
@@ -119,6 +120,8 @@ WbNode *WbConcreteNodeFactory::createNode(const QString &modelName, WbTokenizer 
                                           const QString *protoUrl) {
   if (modelName == "Accelerometer")
     return new WbAccelerometer(tokenizer);
+  if (modelName == "Acoustics")
+    return new WbAcoustics(tokenizer);
   if (modelName == "Altimeter")
     return new WbAltimeter(tokenizer);
   if (modelName == "Appearance")
@@ -330,6 +333,8 @@ WbNode *WbConcreteNodeFactory::createCopy(const WbNode &original) {
 
   if (modelName == "Accelerometer")
     return new WbAccelerometer(original);
+  if (modelName == "Acoustics")
+    return new WbAcoustics(original);
   if (modelName == "Altimeter")
     return new WbAltimeter(original);
   if (modelName == "Appearance")

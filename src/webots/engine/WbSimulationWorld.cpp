@@ -14,6 +14,7 @@
 
 #include "WbSimulationWorld.hpp"
 
+#include "WbAcousticEngine.hpp"
 #include "WbBoundingSphere.hpp"
 #include "WbDownloadManager.hpp"
 #include "WbLog.hpp"
@@ -237,6 +238,9 @@ void WbSimulationWorld::step() {
   // call postPhysicsStep on all Solids to assign new coordinates
   foreach (WbSolid *const solid, l)
     solid->postPhysicsStep();
+
+  // render the simulated sound field of [t, t + timeStep) for all microphones (no-op without enabled microphones)
+  WbAcousticEngine::step(WbSimulationState::instance()->time(), timeStep);
 
   emit physicsStepEnded();
 

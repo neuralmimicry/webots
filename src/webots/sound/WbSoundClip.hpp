@@ -1,4 +1,5 @@
 // Copyright 1996-2026 Cyberbotics Ltd.
+// Copyright 2026 neuralmimicry (simulated acoustics: PCM kept for the acoustic engine).
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -21,6 +22,10 @@
 
 #include <QtCore/QString>
 
+#include <list>
+#include <utility>
+#include <vector>
+
 class QIODevice;
 
 class WbWaveFile;
@@ -36,11 +41,24 @@ public:
   void load(const WbWaveFile *wave);
   unsigned int openALBuffer() const { return mBuffer; }
 
+  // mono PCM (full scale 1.0) at the native rate, kept for the acoustic simulation, also without an audio device
+  const std::vector<float> &samples() const { return mSamples; }
+  int sampleRate() const { return mSampleRate; }
+  double duration() const { return mSampleRate > 0 ? (double)mSamples.size() / mSampleRate : 0.0; }
+  // the same PCM band-limited and resampled to the given rate (computed once per rate)
+  const std::vector<float> &samplesAt(int rate) const;
+
 protected:
   QString mFilename;
   unsigned int mBuffer;
   int mSide;  // 0: both sides, -1: left only, 1: right only
   double mBalance;
+  std::vector<float> mSamples;
+  int mSampleRate;
+  mutable std::list<std::pair<int, std::vector<float>>> mResampled;
+
+private:
+  void storeSamples(const WbWaveFile *wave);
 };
 
 #endif

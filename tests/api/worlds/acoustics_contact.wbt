@@ -1,0 +1,67 @@
+#VRML_SIM R2025a utf8
+
+EXTERNPROTO "webots://tests/default/protos/TestSuiteEmitter.proto"
+EXTERNPROTO "webots://tests/default/protos/TestSuiteSupervisor.proto"
+
+WorldInfo {
+  info [
+    "Simulated acoustics: the bump sound of a falling ball reaches a microphone 1 m away."
+  ]
+  basicTimeStep 8
+  contactProperties [
+    ContactProperties {
+    }
+  ]
+}
+Viewpoint {
+  orientation -0.3 0.3 0.9 1.7
+  position 0.5 -3 1.5
+}
+Background {
+  skyColor [
+    0.4 0.7 1
+  ]
+}
+DirectionalLight {
+  direction -0.5 0.5 -1
+}
+Solid {
+  children [
+    Shape {
+      geometry DEF FLOOR Plane {
+        size 4 4
+      }
+    }
+  ]
+  name "floor"
+  boundingObject USE FLOOR
+}
+Solid {
+  translation 0 0 0.55
+  children [
+    Shape {
+      geometry DEF BALL Sphere {
+        radius 0.05
+      }
+    }
+  ]
+  name "ball"
+  boundingObject USE BALL
+  physics Physics {
+    density -1
+    mass 0.5
+  }
+}
+Robot {
+  translation 1 0 0.05
+  children [
+    Microphone {
+      sampleFormat "float32"
+    }
+    TestSuiteEmitter {
+    }
+  ]
+  controller "acoustics_contact"
+}
+TestSuiteSupervisor {
+}
