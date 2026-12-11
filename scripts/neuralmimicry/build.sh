@@ -13,18 +13,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Build the neuralmimicry Webots fork (R2025a + simulated acoustics) and package the runnable tree.
+# Build the neuralmimicry Webots fork (R2027a + simulated acoustics) and package the runnable tree.
 # Runs inside the image of Containerfile.build with the checkout mounted at /w/webots:
 #
-#   podman build --network=host -t localhost/webots-nm-build:r2025a -f scripts/neuralmimicry/Containerfile.build .
+#   podman build --network=host -t localhost/webots-nm-build:r2027a -f scripts/neuralmimicry/Containerfile.build .
 #   systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 \
 #     podman run --rm --network=host -e JOBS=6 -v "$PWD/..:/w" -w /w/webots \
-#     localhost/webots-nm-build:r2025a scripts/neuralmimicry/build.sh [package]
+#     localhost/webots-nm-build:r2027a scripts/neuralmimicry/build.sh [package]
 #
 # Incremental: objects stay in the checkout. Same script on linux/amd64 and linux/arm64 (the
 # dependencies come from Ubuntu packages, WEBOTS_SYSTEM_DEPENDENCIES=1).
-# With "package": also writes /w/webots-nm-R2025a-<arch>.tar.xz (extracts to webots/, install as
-# /usr/local/webots) and its .sha256.
+# With "package": also writes /w/webots-nm-<version>-<arch>.tar.xz, the version coming from resources/version.txt
+# (e.g. webots-nm-R2027a-x86_64.tar.xz; extracts to webots/, install as /usr/local/webots), and its .sha256.
 set -euo pipefail
 N=${JOBS:-6}
 cd /w/webots
@@ -48,7 +48,9 @@ stamp built
 file bin/webots-bin lib/controller/libController.so
 if [ "${1:-}" = package ]; then
   ARCH=$(uname -m)
-  OUT=/w/webots-nm-R2025a-$ARCH.tar.xz
+  # The release name comes from resources/version.txt (first word, e.g. R2027a)
+  VERSION=$(head -n1 resources/version.txt | cut -d' ' -f1)
+  OUT=/w/webots-nm-$VERSION-$ARCH.tar.xz
   stamp package
   cd /w
   # Build objects are left out, except resources/projects/plugins/physics/physics.o, which upstream ships

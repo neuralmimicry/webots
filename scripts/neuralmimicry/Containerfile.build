@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Build environment for the neuralmimicry Webots fork (R2025a + simulated acoustics).
+# Build environment for the neuralmimicry Webots fork (R2027a + simulated acoustics).
 # Architecture neutral: the same file builds the linux/amd64 and the linux/arm64 image.
 # Every dependency comes from Ubuntu 24.04 packages (Qt 6.4.2, OIS 1.3, SVOX pico, assimp 5.3,
 # OpenAL), selected by WEBOTS_SYSTEM_DEPENDENCIES=1 (see dependencies/Makefile.linux), so the

@@ -14,8 +14,8 @@
 
 # Headless runtime of the neuralmimicry Webots fork: the tarball made by build.sh under /usr/local/webots,
 # its Ubuntu 24.04 runtime libraries, Xvfb and Mesa (llvmpipe), Python 3 and ffmpeg (MP3 sounds).
-# Build context: a directory holding webots-nm-R2025a-<arch>.tar.xz, e.g.
-#   podman build --network=host --build-arg ARCH=x86_64 -t localhost/webots-nm:r2025a -f Containerfile.runtime /path/to/dir
+# Build context: a directory holding webots-nm-R2027a-<arch>.tar.xz, e.g.
+#   podman build --network=host --build-arg ARCH=x86_64 -t localhost/webots-nm:r2027a -f Containerfile.runtime /path/to/dir
 FROM docker.io/library/ubuntu:24.04
 ARG ARCH=x86_64
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
@@ -28,6 +28,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       xvfb xauth libgl1-mesa-dri libglx-mesa0 python3 python3-numpy ca-certificates procps xz-utils \
       openjdk-21-jre-headless \
  && rm -rf /var/lib/apt/lists/*
-RUN --mount=type=bind,source=webots-nm-R2025a-${ARCH}.tar.xz,target=/tmp/webots.tar.xz \
+RUN --mount=type=bind,source=webots-nm-R2027a-${ARCH}.tar.xz,target=/tmp/webots.tar.xz \
     tar -I 'xz -T4' -xf /tmp/webots.tar.xz -C /usr/local
 ENV WEBOTS_HOME=/usr/local/webots PATH=/usr/local/webots:$PATH USER=webots

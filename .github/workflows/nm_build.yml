@@ -1,4 +1,4 @@
-# neuralmimicry build of Webots R2025a + simulated acoustics, for linux/amd64 and linux/arm64.
+# neuralmimicry build of Webots R2027a + simulated acoustics, for linux/amd64 and linux/arm64.
 #
 # This workflow replaces the upstream Cyberbotics workflows, which are disabled on this fork.
 # It keeps every upstream check that applies to our Linux targets:
@@ -11,25 +11,25 @@
 #                   protos, parser, rendering), on both architectures
 #   test-worlds  <- "Linux build" test-worlds (every projects world loads without warnings,
 #                   uses only cached assets, and is saved in the current format)
-#   release      <- "Linux build" GitHub release (here: tags nm-r2025a-*)
+#   release      <- "Linux build" GitHub release (here: tags nm-r2027a-*)
 # Not carried over: macOS and Windows builds (not targets of this fork), the *_develop variants
 # and the branch synchroniser (upstream branch maintenance), and the nightly latest-cppcheck run.
 #
 # Every run builds the fork with scripts/neuralmimicry/build.sh in the Ubuntu 24.04 build image,
 # runs the headless acoustics tests, checks the packaged tree's runtime libraries in the runtime
-# image, and uploads webots-nm-R2025a-<arch>.tar.xz (+ .sha256) as a workflow artifact.
+# image, and uploads webots-nm-R2027a-<arch>.tar.xz (+ .sha256) as a workflow artifact.
 # Runs that are not pull requests also push the runtime image as
 # ghcr.io/neuralmimicry/webots-nm:sha-<commit>-<arch>.
-# A tag nm-r2025a-* additionally publishes a GitHub release with both tarballs and a multi-arch
+# A tag nm-r2027a-* additionally publishes a GitHub release with both tarballs and a multi-arch
 # image ghcr.io/neuralmimicry/webots-nm:<tag>.
 name: neuralmimicry build
 
 on:
   pull_request:
-    branches: [nm-r2025a]
+    branches: [nm-r2027a]
   push:
-    branches: [nm-r2025a]
-    tags: ['nm-r2025a-*']
+    branches: [nm-r2027a]
+    tags: ['nm-r2027a-*']
   workflow_dispatch:
 
 concurrency:
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.9'
+          python-version: '3.11'  # as upstream's "Test Doc" since R2027a
       - name: Tests
         run: |
           pip install -r docs/tests/requirements.txt
@@ -118,20 +118,20 @@ jobs:
           fetch-depth: 1
 
       - name: Build image
-        run: docker build -t webots-nm-build:r2025a - < webots/scripts/neuralmimicry/Containerfile.build
+        run: docker build -t webots-nm-build:r2027a - < webots/scripts/neuralmimicry/Containerfile.build
 
       - name: Build and package
         run: |
-          docker run --rm -e JOBS="$(nproc)" -v "$PWD:/w" -w /w/webots webots-nm-build:r2025a \
+          docker run --rm -e JOBS="$(nproc)" -v "$PWD:/w" -w /w/webots webots-nm-build:r2027a \
             scripts/neuralmimicry/build.sh package
           sudo chown -R "$(id -u):$(id -g)" .
-          ls -la webots-nm-R2025a-${{ matrix.arch }}.tar.xz*
+          ls -la webots-nm-R2027a-${{ matrix.arch }}.tar.xz*
 
       - name: Acoustics tests (headless)
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e USER="$(id -un)" \
-            -v "$PWD:/w" -w /w/webots/tests -e WEBOTS_HOME=/w/webots -e BRANCH_HASH=R2025a \
-            webots-nm-build:r2025a sh -c 'mkdir -p "$HOME" &&
+            -v "$PWD:/w" -w /w/webots/tests -e WEBOTS_HOME=/w/webots -e BRANCH_HASH=R2027a \
+            webots-nm-build:r2027a sh -c 'mkdir -p "$HOME" &&
               for c in acoustics_propagation acoustics_contact speaker; do make -s -C api/controllers/$c release; done &&
               xvfb-run -a -s "-screen 0 1280x1024x24" python3 test_suite.py --nomake \
                 api/worlds/acoustics_propagation.wbt api/worlds/acoustics_contact.wbt api/worlds/speaker.wbt'
@@ -139,12 +139,12 @@ jobs:
       - name: Runtime image
         run: |
           mkdir rtctx
-          cp webots-nm-R2025a-${{ matrix.arch }}.tar.xz rtctx/
+          cp webots-nm-R2027a-${{ matrix.arch }}.tar.xz rtctx/
           docker build --build-arg ARCH=${{ matrix.arch }} \
             --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
             --label org.opencontainers.image.revision=${{ github.sha }} \
             --label org.opencontainers.image.licenses=Apache-2.0 \
-            --label "org.opencontainers.image.description=Webots R2025a + neuralmimicry simulated acoustics, headless runtime" \
+            --label "org.opencontainers.image.description=Webots R2027a + neuralmimicry simulated acoustics, headless runtime" \
             -t "$IMAGE:sha-${GITHUB_SHA::8}-${{ matrix.platform }}" \
             -f webots/scripts/neuralmimicry/Containerfile.runtime rtctx
           rm -rf rtctx
@@ -162,8 +162,8 @@ jobs:
       - name: Upload tarball
         uses: actions/upload-artifact@v4
         with:
-          name: webots-nm-R2025a-${{ matrix.arch }}
-          path: webots-nm-R2025a-${{ matrix.arch }}.tar.xz*
+          name: webots-nm-R2027a-${{ matrix.arch }}
+          path: webots-nm-R2027a-${{ matrix.arch }}.tar.xz*
           retention-days: 30
           compression-level: 0
 
@@ -203,27 +203,27 @@ jobs:
           fetch-depth: 1
       - uses: actions/download-artifact@v4
         with:
-          name: webots-nm-R2025a-${{ matrix.arch }}
+          name: webots-nm-R2027a-${{ matrix.arch }}
       - name: Extract the packaged build
         run: |
-          sha256sum -c webots-nm-R2025a-${{ matrix.arch }}.tar.xz.sha256
-          mkdir artifact && tar -I 'xz -T0' -xf webots-nm-R2025a-${{ matrix.arch }}.tar.xz -C artifact
+          sha256sum -c webots-nm-R2027a-${{ matrix.arch }}.tar.xz.sha256
+          mkdir artifact && tar -I 'xz -T0' -xf webots-nm-R2027a-${{ matrix.arch }}.tar.xz -C artifact
           # The test worlds load their PROTOs from webots://tests/..., which Webots resolves under WEBOTS_HOME, and the
           # package has no tests/. Upstream instead rewrites webots:// to raw GitHub URLs at its own commit
           # (scripts/packaging/update_urls.py), which cannot work for this fork's commits. A link rather than a copy,
           # so that the cache group's URL rewriting (under TESTS_HOME) also applies to the PROTOs Webots loads.
           ln -s ../../webots/tests artifact/webots/tests
       - name: Build image
-        run: docker build -t webots-nm-build:r2025a - < webots/scripts/neuralmimicry/Containerfile.build
+        run: docker build -t webots-nm-build:r2027a - < webots/scripts/neuralmimicry/Containerfile.build
       - name: Test suite (all groups)
         # About 8 minutes on x86_64; the cap stops the aarch64 runner's hang after completion.
         timeout-minutes: 45
         run: |
           # Run as the runner user, as upstream does: Webots warns when run as root or without USER.
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e USER="$(id -un)" -v "$PWD:/w" -w /w/webots \
-            -e WEBOTS_HOME=/w/artifact/webots -e TESTS_HOME=/w/webots -e BRANCH_HASH=R2025a \
+            -e WEBOTS_HOME=/w/artifact/webots -e TESTS_HOME=/w/webots -e BRANCH_HASH=R2027a \
             -e LIBGL_ALWAYS_SOFTWARE=true -e WEBOTS_DISABLE_SAVE_SCREEN_PERSPECTIVE_ON_CLOSE=true \
-            webots-nm-build:r2025a \
+            webots-nm-build:r2027a \
             sh -c 'mkdir -p "$HOME" && xvfb-run -a -s "-screen 0 1280x1024x24" python3 tests/test_suite.py --no-ansi-escape'
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -252,20 +252,20 @@ jobs:
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
-          name: webots-nm-R2025a-x86_64
+          name: webots-nm-R2027a-x86_64
       - name: Extract the packaged build
         run: |
-          sha256sum -c webots-nm-R2025a-x86_64.tar.xz.sha256
-          mkdir artifact && tar -I 'xz -T0' -xf webots-nm-R2025a-x86_64.tar.xz -C artifact
+          sha256sum -c webots-nm-R2027a-x86_64.tar.xz.sha256
+          mkdir artifact && tar -I 'xz -T0' -xf webots-nm-R2027a-x86_64.tar.xz -C artifact
           cp -R artifact/ untouched-artifact/
       - name: Build image
-        run: docker build -t webots-nm-build:r2025a - < webots/scripts/neuralmimicry/Containerfile.build
+        run: docker build -t webots-nm-build:r2027a - < webots/scripts/neuralmimicry/Containerfile.build
       - name: Update worlds, check warnings and cached assets
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e USER="$(id -un)" -v "$PWD:/w" -w /w \
             -e WEBOTS_HOME=/w/artifact/webots -e LIBGL_ALWAYS_SOFTWARE=true \
             -e WEBOTS_DISABLE_SAVE_SCREEN_PERSPECTIVE_ON_CLOSE=true \
-            webots-nm-build:r2025a \
+            webots-nm-build:r2027a \
             sh -c 'mkdir -p "$HOME/.cache/Cyberbotics/Webots/assets" && xvfb-run -a -s "-screen 0 1280x1024x24" python3 webots/tests/test_worlds.py'
           if [ "$(diff -qr --no-dereference artifact/ untouched-artifact/ | wc -l)" -ne 0 ]; then
             echo "Some world and/or wbproj files are not up to date:"; diff -qr --no-dereference artifact/ untouched-artifact/; exit 1
@@ -273,7 +273,7 @@ jobs:
 
   release:
     name: release
-    if: startsWith(github.ref, 'refs/tags/nm-r2025a-')
+    if: startsWith(github.ref, 'refs/tags/nm-r2027a-')
     needs: [sources, doc, build, test-suite, test-worlds]
     runs-on: ubuntu-24.04
     permissions:
@@ -283,7 +283,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           # Only the packages: a failed informational job (aarch64 test suite) also leaves a results artifact.
-          pattern: webots-nm-R2025a-*
+          pattern: webots-nm-R2027a-*
           path: dist
           merge-multiple: true
       - name: Verify checksums
@@ -296,7 +296,7 @@ jobs:
         run: |
           gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$TAG" -R "${{ github.repository }}" --verify-tag --title "$TAG" \
-              --notes "Webots R2025a + neuralmimicry simulated acoustics. Built by ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Built on Ubuntu 24.04 against system libraries: install natively on Ubuntu 24.04 with the runtime packages in scripts/neuralmimicry/Containerfile.runtime, otherwise use the image ${{ env.IMAGE }}:$TAG."
+              --notes "Webots R2027a + neuralmimicry simulated acoustics. Built by ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Built on Ubuntu 24.04 against system libraries: install natively on Ubuntu 24.04 with the runtime packages in scripts/neuralmimicry/Containerfile.runtime, otherwise use the image ${{ env.IMAGE }}:$TAG."
           gh release upload "$TAG" -R "${{ github.repository }}" --clobber dist/*.tar.xz dist/*.tar.xz.sha256
       - name: Multi-arch image
         run: |

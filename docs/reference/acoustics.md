@@ -1,6 +1,6 @@
 ## Acoustics
 
-Added by the neuralmimicry fork of Webots R2025a (simulated acoustics).
+Added by the neuralmimicry fork of Webots R2027a (simulated acoustics).
 
 ```
 Acoustics {
