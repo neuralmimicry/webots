@@ -185,7 +185,7 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: aarch64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 240
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -202,6 +202,11 @@ jobs:
         run: |
           sha256sum -c webots-nm-R2025a-${{ matrix.arch }}.tar.xz.sha256
           mkdir artifact && tar -I 'xz -T0' -xf webots-nm-R2025a-${{ matrix.arch }}.tar.xz -C artifact
+          # The test worlds load their PROTOs from webots://tests/..., which Webots resolves under WEBOTS_HOME, and the
+          # package has no tests/. Upstream instead rewrites webots:// to raw GitHub URLs at its own commit
+          # (scripts/packaging/update_urls.py), which cannot work for this fork's commits. A link rather than a copy,
+          # so that the cache group's URL rewriting (under TESTS_HOME) also applies to the PROTOs Webots loads.
+          ln -s ../../webots/tests artifact/webots/tests
       - name: Build image
         run: docker build -t webots-nm-build:r2025a - < webots/scripts/neuralmimicry/Containerfile.build
       - name: Test suite (all groups)

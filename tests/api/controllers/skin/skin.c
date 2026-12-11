@@ -39,9 +39,11 @@ int main(int argc, char **argv) {
   const double *spine_p = wb_skin_get_bone_position(graphical_skin, spine_bone_index, true);
   ts_assert_doubles_in_delta(3, spine_p, initial_spine_position, 0.000001, "Wrong initial position of spine bone.");
 
-  const double initial_spine_orientation[4] = {0.0, 0.0, -1.000001, 0.346287};
+  // The FBX import rounds the axis differently with each assimp version: -1.000001 with Ubuntu 22.04's, -0.999999 with
+  // Ubuntu 24.04's (5.3.1), so allow 1e-5 (the angle still agrees to better than 1e-6).
+  const double initial_spine_orientation[4] = {0.0, 0.0, -1.0, 0.346287};
   const double *spine_o = wb_skin_get_bone_orientation(graphical_skin, spine_bone_index, false);
-  ts_assert_doubles_in_delta(4, spine_o, initial_spine_orientation, 0.000001, "Wrong initial orientation of spine bone.");
+  ts_assert_doubles_in_delta(4, spine_o, initial_spine_orientation, 0.00001, "Wrong initial orientation of spine bone.");
 
   const double new_root_position[3] = {-0.5, initial_root_position[1], initial_root_position[2]};
   wb_skin_set_bone_position(graphical_skin, 0, new_root_position, false);
