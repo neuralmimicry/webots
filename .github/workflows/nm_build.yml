@@ -220,8 +220,10 @@ jobs:
         timeout-minutes: 45
         run: |
           # Run as the runner user, as upstream does: Webots warns when run as root or without USER.
+          # GITHUB_ACTIONS gives the suite upstream's CI skip list (speaker, local_proto_with_texture, and
+          # robot_window_html on Linux, which needs a web browser); the build job runs speaker.wbt itself.
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e USER="$(id -un)" -v "$PWD:/w" -w /w/webots \
-            -e WEBOTS_HOME=/w/artifact/webots -e TESTS_HOME=/w/webots -e BRANCH_HASH=R2027a \
+            -e GITHUB_ACTIONS -e WEBOTS_HOME=/w/artifact/webots -e TESTS_HOME=/w/webots -e BRANCH_HASH=R2027a \
             -e LIBGL_ALWAYS_SOFTWARE=true -e WEBOTS_DISABLE_SAVE_SCREEN_PERSPECTIVE_ON_CLOSE=true \
             webots-nm-build:r2027a \
             sh -c 'mkdir -p "$HOME" && xvfb-run -a -s "-screen 0 1280x1024x24" python3 tests/test_suite.py --no-ansi-escape'

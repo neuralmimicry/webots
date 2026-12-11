@@ -61,7 +61,9 @@ Leads, none verified yet:
 
 ### Known issue: two x86_64 tests that fail together (open)
 
-`api/robot_window_html` (timeout) and `cache/cache.wbt` (test 1, wrong texture colour, then timeout) failed together in two of the first four x86_64 runs (11 Dec 2026). Both passed on re-run and locally. Re-run the failed jobs. Suspected cause, not yet verified: both depend on fetches from the internet (robot window page assets, GitHub raw textures).
+`api/robot_window_html` (timeout) and `cache/cache.wbt` (test 1, wrong texture colour, then timeout) failed together in two of the first four x86_64 runs on R2025a (11 Dec 2026). Both passed on re-run and locally. Re-run the failed jobs. Suspected cause, not yet verified: both depend on fetches from the internet (robot window page assets, GitHub raw textures).
+
+Since R2027a the suite runs with `GITHUB_ACTIONS` set, so it skips `robot_window_html` on Linux as upstream's CI does, and the build image no longer installs a web browser. `cache.wbt` still runs.
 
 ## Selecting this build in simulation_environment
 
