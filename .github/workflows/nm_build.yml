@@ -129,8 +129,9 @@ jobs:
 
       - name: Acoustics tests (headless)
         run: |
-          docker run --rm -v "$PWD:/w" -w /w/webots/tests -e WEBOTS_HOME=/w/webots -e BRANCH_HASH=R2025a \
-            webots-nm-build:r2025a sh -c '
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e USER="$(id -un)" \
+            -v "$PWD:/w" -w /w/webots/tests -e WEBOTS_HOME=/w/webots -e BRANCH_HASH=R2025a \
+            webots-nm-build:r2025a sh -c 'mkdir -p "$HOME" &&
               for c in acoustics_propagation acoustics_contact speaker; do make -s -C api/controllers/$c release; done &&
               xvfb-run -a -s "-screen 0 1280x1024x24" python3 test_suite.py --nomake \
                 api/worlds/acoustics_propagation.wbt api/worlds/acoustics_contact.wbt api/worlds/speaker.wbt'
@@ -205,11 +206,12 @@ jobs:
         run: docker build -t webots-nm-build:r2025a - < webots/scripts/neuralmimicry/Containerfile.build
       - name: Test suite (all groups)
         run: |
-          docker run --rm -v "$PWD:/w" -w /w/webots \
+          # Run as the runner user, as upstream does: Webots warns when run as root or without USER.
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e USER="$(id -un)" -v "$PWD:/w" -w /w/webots \
             -e WEBOTS_HOME=/w/artifact/webots -e TESTS_HOME=/w/webots -e BRANCH_HASH=R2025a \
             -e LIBGL_ALWAYS_SOFTWARE=true -e WEBOTS_DISABLE_SAVE_SCREEN_PERSPECTIVE_ON_CLOSE=true \
             webots-nm-build:r2025a \
-            sh -c 'xvfb-run -a -s "-screen 0 1280x1024x24" python3 tests/test_suite.py --no-ansi-escape'
+            sh -c 'mkdir -p "$HOME" && xvfb-run -a -s "-screen 0 1280x1024x24" python3 tests/test_suite.py --no-ansi-escape'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -247,12 +249,11 @@ jobs:
         run: docker build -t webots-nm-build:r2025a - < webots/scripts/neuralmimicry/Containerfile.build
       - name: Update worlds, check warnings and cached assets
         run: |
-          docker run --rm -v "$PWD:/w" -w /w \
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e USER="$(id -un)" -v "$PWD:/w" -w /w \
             -e WEBOTS_HOME=/w/artifact/webots -e LIBGL_ALWAYS_SOFTWARE=true \
             -e WEBOTS_DISABLE_SAVE_SCREEN_PERSPECTIVE_ON_CLOSE=true \
             webots-nm-build:r2025a \
-            sh -c 'mkdir -p ~/.cache/Cyberbotics/Webots/assets && xvfb-run -a -s "-screen 0 1280x1024x24" python3 webots/tests/test_worlds.py'
-          sudo chown -R "$(id -u):$(id -g)" artifact
+            sh -c 'mkdir -p "$HOME/.cache/Cyberbotics/Webots/assets" && xvfb-run -a -s "-screen 0 1280x1024x24" python3 webots/tests/test_worlds.py'
           if [ "$(diff -qr artifact/ untouched-artifact/ | wc -l)" -ne 0 ]; then
             echo "Some world and/or wbproj files are not up to date:"; diff -qr artifact/ untouched-artifact/; exit 1
           fi

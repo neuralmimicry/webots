@@ -33,5 +33,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libxcb-xkb1 libxcb-xinput0 libfreeimage3 \
       xvfb xauth x11-utils mesa-utils libgl1-mesa-dri libglx-mesa0 \
       procps psmisc time \
+      openjdk-21-jdk-headless libxerces-c-dev libfox-1.6-dev libgdal-dev libproj-dev libgl2ps-dev \
  && rm -rf /var/lib/apt/lists/*
 ENV WEBOTS_SYSTEM_DEPENDENCIES=1

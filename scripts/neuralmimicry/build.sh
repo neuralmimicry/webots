@@ -29,6 +29,9 @@ set -euo pipefail
 N=${JOBS:-6}
 cd /w/webots
 export WEBOTS_HOME=/w/webots WEBOTS_SYSTEM_DEPENDENCIES=1
+# Java controller library (src/controller/java skips itself without a JDK)
+JAVA_HOME=$(ls -d /usr/lib/jvm/java-21-openjdk-* 2>/dev/null | head -1 || true)
+[ -n "$JAVA_HOME" ] && export JAVA_HOME PATH="$JAVA_HOME/bin:$PATH"
 chmod +x scripts/install/linux_system_dependencies.sh
 stamp() { echo "### $(date -u +%FT%TZ) $*"; }
 # dependencies (system packages), ODE, glad, wren, Webots core
@@ -38,8 +41,9 @@ stamp webots_target; make -j"$N" webots_target
 stamp controller; make -j"$N" -C src/controller release
 # translations, generic robot window, qt_utils, physics plugin, generic controller
 stamp resources; make -j"$N" -C resources release
-# default controllers, libraries and plugins
-stamp projects/default; make -j"$N" -C projects/default release
+# every project (controllers, libraries, plugins, robot windows), as upstream's release target builds them,
+# so that the sample worlds run from the package
+stamp projects; make -j"$N" -C projects release
 stamp built
 file bin/webots-bin lib/controller/libController.so
 if [ "${1:-}" = package ]; then
@@ -47,16 +51,18 @@ if [ "${1:-}" = package ]; then
   OUT=/w/webots-nm-R2025a-$ARCH.tar.xz
   stamp package
   cd /w
-  # Objects stay in the excluded build/ directories. The one object outside them,
-  # resources/projects/plugins/physics/physics.o, is shipped as upstream does: physics plugins link it.
-  stray=$(find webots/bin webots/lib webots/include webots/resources webots/projects \
-    \( -name '*.o' -o -name '*.d' \) -not -path '*/build/*' -not -path 'webots/resources/projects/plugins/physics/physics.o')
-  if [ -n "$stray" ]; then echo "unexpected objects outside build/:"; echo "$stray"; exit 1; fi
-  tar -cf - --exclude='*/build' --exclude='*/.gitignore' \
+  # Build objects are left out, except resources/projects/plugins/physics/physics.o, which upstream ships
+  # because every physics plugin links it.
+  EXCL=$(mktemp)
+  find webots/bin webots/lib webots/include webots/resources webots/projects \( -name '*.o' -o -name '*.d' \) \
+    -not -path '*/build/*' -not -path 'webots/resources/projects/plugins/physics/physics.o' > "$EXCL"
+  echo "leaving out $(wc -l < "$EXCL") objects outside build/"
+  tar -cf - --exclude='*/build' --exclude='*/.gitignore' -X "$EXCL" \
     webots/webots webots/webots-controller webots/bin webots/lib webots/include webots/resources \
     webots/projects webots/LICENSE \
     | xz -T"$N" -6 > "$OUT.part"
   mv "$OUT.part" "$OUT"
+  rm -f "$EXCL"
   sha256sum "$(basename "$OUT")" > "$OUT.sha256"
   ls -la "$OUT"
 fi

@@ -5,7 +5,7 @@ This builds the fork in a container from Ubuntu 24.04 packages. The same files w
 | File | Purpose |
 |---|---|
 | `Containerfile.build` | Build image, `localhost/webots-nm-build:r2025a`. It also runs the headless tests. |
-| `build.sh` | Builds the core, the controller libraries, `resources/` and `projects/default` incrementally in the checkout. With `package`, it also writes `webots-nm-R2025a-<arch>.tar.xz` and its `.sha256`. |
+| `build.sh` | Builds the core, the controller libraries (C, C++, Python and Java), `resources/` and every project incrementally in the checkout, like upstream's release target. With `package`, it also writes `webots-nm-R2025a-<arch>.tar.xz` and its `.sha256`. |
 | `Containerfile.runtime` | Headless runtime image with the tarball at `/usr/local/webots`, plus Xvfb, Mesa, Python 3 and ffmpeg. |
 
 ## Build
@@ -22,7 +22,7 @@ systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 \
 Measured on an 8-core x86_64 laptop (i9-9880H) at `JOBS=6`, under a 12 GB memory cap, while the host ran other jobs:
 
 - the core (`src/webots`) builds from scratch in 18 minutes;
-- an incremental rebuild of everything else (controller libraries, `resources/`, `projects/default`) takes 3 minutes;
+- an incremental rebuild of the controller libraries, `resources/` and `projects/default` took 3 minutes; building every project takes longer;
 - the checkout with objects takes 2.5 GB, and the build image 1.6 GB.
 
 ## Tests
