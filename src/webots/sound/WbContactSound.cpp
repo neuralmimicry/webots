@@ -1,4 +1,5 @@
 // Copyright 1996-2024 Cyberbotics Ltd.
+// Copyright 2026 neuralmimicry (simulated acoustics).
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,6 +15,7 @@
 
 #include "WbContactSound.hpp"
 
+#include "WbAcousticEngine.hpp"
 #include "WbAffinePlane.hpp"
 #include "WbContactProperties.hpp"
 #include "WbSimulationState.hpp"
@@ -49,6 +51,9 @@ WbContactSound::WbContactSound(const dGeomID &geom1, const dGeomID &geom2, const
   }
 
   mSource = WbSoundEngine::createSource();
+  // acoustic simulation: the two colliding geometries do not occlude their own contact sound
+  mSource->setSoundLevel(WbAcousticEngine::parameters().contactSoundLevel);
+  mSource->emitter()->setExcludedGeoms(geom1, geom2);
 
   if (contactProperties) {
     mBumpSoundClip = contactProperties->bumpSoundClip();

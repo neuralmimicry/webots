@@ -1,4 +1,5 @@
 // Copyright 1996-2024 Cyberbotics Ltd.
+// Copyright 2026 neuralmimicry (simulated acoustics).
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,6 +15,7 @@
 
 #include "WbSoundEngine.hpp"
 
+#include "WbAcousticEngine.hpp"
 #include "WbContactSoundManager.hpp"
 #include "WbLog.hpp"
 #include "WbPreferences.hpp"
@@ -138,6 +140,7 @@ void WbSoundEngine::setWorld(WbWorld *world) {
     WbContactSoundManager::clearAllContactSoundSources();
     WbMotorSoundManager::clearAllMotorSoundSources();
     clearSources();
+    WbAcousticEngine::clear();
     clearSounds();
   }
 }
@@ -217,7 +220,8 @@ void WbSoundEngine::updateListener() {
 }
 
 void WbSoundEngine::updateAfterPhysicsStep() {
-  if (gMute || gVolume == 0)
+  // contact and motor sounds are needed by the audio output (unmuted) and by the acoustic simulation (microphones)
+  if ((gMute || gVolume == 0) && !WbAcousticEngine::isActive())
     return;
   assert(gWorld);
 
@@ -305,6 +309,7 @@ void WbSoundEngine::deleteSource(WbSoundSource *source) {
 void WbSoundEngine::stopAllSources() {
   foreach (WbSoundSource *source, gSources)
     source->stop();
+  WbAcousticEngine::reset();
 }
 
 WbSoundSource *WbSoundEngine::createSource() {

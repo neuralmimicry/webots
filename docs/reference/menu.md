@@ -7,6 +7,7 @@
 - [Node Chart](node-chart.md)
 - [Nodes and API Functions](nodes-and-api-functions.md)
     - [Accelerometer](accelerometer.md)
+    - [Acoustics](acoustics.md)
     - [Altimeter](altimeter.md)
     - [Appearance](appearance.md)
     - [Background](background.md)

@@ -33,6 +33,9 @@ namespace webots {
     std::string getLanguage();
     void speak(const std::string &text, double volume);
     bool isSpeaking() const;
+    // neuralmimicry fork: mono PCM stream (full scale 1.0)
+    void streamSamples(const float *samples, int count, int sampleRate);
+    int getStreamQueue() const;
   };
 }  // namespace webots
 

@@ -58,9 +58,12 @@ const int wb_NODE_BALL_JOINT = WB_NODE_BALL_JOINT, wb_NODE_BALL_JOINT_PARAMETERS
           wb_NODE_TRACK_WHEEL = WB_NODE_TRACK_WHEEL, wb_NODE_WORLD_INFO = WB_NODE_WORLD_INFO, wb_NODE_ZOOM = WB_NODE_ZOOM;
 // experimental
 const int wb_NODE_MICROPHONE = WB_NODE_MICROPHONE, wb_NODE_RADIO = WB_NODE_RADIO;
+const int wb_NODE_ACOUSTICS = WB_NODE_ACOUSTICS;
 
 const char *wb_node_get_name(WbNodeType t) {
   switch (t) {
+    case WB_NODE_ACOUSTICS:
+      return "Acoustics";
     case WB_NODE_ACCELEROMETER:
       return "Accelerometer";
     case WB_NODE_ALTIMETER:

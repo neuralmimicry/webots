@@ -15,6 +15,15 @@ OPENSSL_VERSION=3.0.14
 OPENSSL_SRC_PACKAGE=openssl-$(OPENSSL_VERSION).tar.gz
 
 PACKAGES = qt open-al ois pico assimp
+
+# The prebuilt dependency archives above are x86_64 only: on other architectures (e.g. aarch64)
+# use the Qt, OIS, pico and assimp packages of the Linux distribution instead.
+ifneq ($(shell uname -m),x86_64)
+WEBOTS_SYSTEM_DEPENDENCIES ?= 1
+endif
+ifeq ($(WEBOTS_SYSTEM_DEPENDENCIES),1)
+PACKAGES = open-al system-dependencies
+endif
 PACKAGES_CLEAN = $(addsuffix -clean, $(PACKAGES))
 
 .PHONY: release debug distrib profile clean cleanse $(PACKAGES) $(PACKAGES_CLEAN)
@@ -126,3 +135,13 @@ $(WEBOTS_DEPENDENCY_PATH)/openssl-3.0:
 	@mkdir $(WEBOTS_DEPENDENCY_PATH)/openssl-3.0
 	@cp -a $(WEBOTS_DEPENDENCY_PATH)/openssl-$(OPENSSL_VERSION)/libcrypto.so* $(WEBOTS_DEPENDENCY_PATH)/openssl-3.0
 	@cp -a $(WEBOTS_DEPENDENCY_PATH)/openssl-$(OPENSSL_VERSION)/libssl.so* $(WEBOTS_DEPENDENCY_PATH)/openssl-3.0
+
+
+system-dependencies-clean:
+	@rm -rf $(WEBOTS_HOME)/include/qt $(WEBOTS_HOME)/include/libOIS $(WEBOTS_HOME)/bin/qt/lrelease $(WEBOTS_HOME)/bin/qt/lupdate $(WEBOTS_HOME)/bin/qt/moc $(WEBOTS_HOME_LIB)/libpico.so $(WEBOTS_HOME)/resources/pico
+
+system-dependencies: $(WEBOTS_HOME)/bin/qt/moc
+
+$(WEBOTS_HOME)/bin/qt/moc:
+	@echo "# installing system dependencies (Qt, OIS, pico, assimp)"
+	@$(WEBOTS_HOME)/scripts/install/linux_system_dependencies.sh

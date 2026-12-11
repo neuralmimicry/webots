@@ -23,6 +23,7 @@
 #include "WbVector3.hpp"
 
 class WbReceiver;
+class WbAcoustics;
 class WbDamping;
 class WbContactProperties;
 class WbVersion;
@@ -59,6 +60,7 @@ public:
   double physicsDisableLinearThreshold() const { return mPhysicsDisableLinearThreshold->value(); }
   double physicsDisableAngularThreshold() const { return mPhysicsDisableAngularThreshold->value(); }
   WbDamping *defaultDamping() const;
+  WbAcoustics *acoustics() const;
   double lineScale() const;
   double dragForceScale() const { return mDragForceScale->value(); };
   double dragTorqueScale() const { return mDragTorqueScale->value(); };
@@ -118,6 +120,7 @@ private:
   WbSFDouble *mPhysicsDisableLinearThreshold;
   WbSFDouble *mPhysicsDisableAngularThreshold;
   WbSFNode *mDefaultDamping;
+  WbSFNode *mAcoustics;
   WbSFDouble *mInkEvaporation;
   WbSFString *mCoordinateSystem;
   WbSFString *mGpsCoordinateSystem;
@@ -160,6 +163,7 @@ private slots:
   void updateCfm();
   void updateErp();
   void updateDefaultDamping();
+  void updateAcoustics();
   void updateCoordinateSystem();
   void updateGpsCoordinateSystem();
   void updateContactProperties();

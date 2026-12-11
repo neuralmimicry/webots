@@ -21,6 +21,12 @@ Speaker {
   field    SFFloat    radarCrossSection   0.0          # radar cross section of this solid
   field    MFColor    recognitionColors   []           # colors returned for this Solid by Cameras with a Recognition node
   #fields specific to the Speaker node:
+  field    SFFloat    soundLevel          85           # [dB SPL] at 1 m on axis (+x) of a full-scale sine at volume 1
+  field    SFString{"omnidirectional", "subcardioid", "cardioid", "supercardioid", "hypercardioid", "figure-eight"} polarPattern        "omnidirectional"  # directivity around the +x axis
+  field    SFString   sound               ""           # sound file played without a controller (ambient source)
+  field    SFString{"none", "start", "loop", "periodic", "contact"} trigger             "none"       # when the ambient sound is played
+  field    SFFloat    triggerPeriod       1            # [s] period of the "periodic" trigger
+  field    SFFloat    triggerThreshold    0.1          # [m/s] minimum impact speed of the "contact" trigger
 
   # hidden fields
   hiddenField SFVec3f linearVelocity      0 0 0        # (m/s) Solid's initial linear velocity

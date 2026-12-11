@@ -20,6 +20,7 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QObject>
 #include <QtCore/QProcess>
+#include <QtCore/QStandardPaths>
 
 #include <cassert>
 
@@ -204,7 +205,8 @@ void WbWaveFile::loadFromFile(const QString &extension, int side) {
   }
 
 #ifdef __linux__
-  static QString ffmpeg("avconv");
+  // avconv (libav) is gone from current distributions: prefer ffmpeg when it is installed
+  static QString ffmpeg(QStandardPaths::findExecutable("ffmpeg").isEmpty() ? "avconv" : "ffmpeg");
 #elif defined(__APPLE__)
   static QString ffmpeg(QString("%1Contents/util/ffmpeg").arg(WbStandardPaths::webotsHomePath()));
 #else  // _WIN32
