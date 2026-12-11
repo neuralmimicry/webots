@@ -282,6 +282,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          # Only the packages: a failed informational job (aarch64 test suite) also leaves a results artifact.
+          pattern: webots-nm-R2025a-*
           path: dist
           merge-multiple: true
       - name: Verify checksums
@@ -295,7 +297,7 @@ jobs:
           gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1 || \
             gh release create "$TAG" -R "${{ github.repository }}" --verify-tag --title "$TAG" \
               --notes "Webots R2025a + neuralmimicry simulated acoustics. Built by ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Built on Ubuntu 24.04 against system libraries: install natively on Ubuntu 24.04 with the runtime packages in scripts/neuralmimicry/Containerfile.runtime, otherwise use the image ${{ env.IMAGE }}:$TAG."
-          gh release upload "$TAG" -R "${{ github.repository }}" --clobber dist/*
+          gh release upload "$TAG" -R "${{ github.repository }}" --clobber dist/*.tar.xz dist/*.tar.xz.sha256
       - name: Multi-arch image
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
