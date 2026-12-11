@@ -1,0 +1,64 @@
+# neuralmimicry Webots build (R2025a + simulated acoustics)
+
+This builds the fork in a container from Ubuntu 24.04 packages. The same files work on linux/amd64 and linux/arm64.
+
+| File | Purpose |
+|---|---|
+| `Containerfile.build` | Build image, `localhost/webots-nm-build:r2025a`. It also runs the headless tests. |
+| `build.sh` | Builds the core, the controller libraries, `resources/` and `projects/default` incrementally in the checkout. With `package`, it also writes `webots-nm-R2025a-<arch>.tar.xz` and its `.sha256`. |
+| `Containerfile.runtime` | Headless runtime image with the tarball at `/usr/local/webots`, plus Xvfb, Mesa, Python 3 and ffmpeg. |
+
+## Build
+
+Run these from the checkout. `..` must be writable, because objects stay in the checkout and the tarball goes to `..`.
+
+```sh
+podman build --network=host -t localhost/webots-nm-build:r2025a -f scripts/neuralmimicry/Containerfile.build .
+systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 \
+  podman run --rm --network=host --memory=12g -e JOBS=6 -v "$PWD/..:/w" -w /w/webots \
+  localhost/webots-nm-build:r2025a scripts/neuralmimicry/build.sh package
+```
+
+Measured on an 8-core x86_64 laptop (i9-9880H) at `JOBS=6`, under a 12 GB memory cap, while the host ran other jobs:
+
+- the core (`src/webots`) builds from scratch in 18 minutes;
+- an incremental rebuild of everything else (controller libraries, `resources/`, `projects/default`) takes 3 minutes;
+- the checkout with objects takes 2.5 GB, and the build image 1.6 GB.
+
+## Tests
+
+The acoustics tests are `tests/api/worlds/acoustics_*.wbt`. Run them headless in the build image.
+`--network=none` isolates port 1234, which the test suite uses. Without network access, `tests/cache/cache_environment.py` fails at import, so either set `BRANCH_HASH` and allow network access, or stub that module.
+
+```sh
+podman run --rm --network=none -v "$PWD/..:/w" -w /w/webots/tests -e WEBOTS_HOME=/w/webots \
+  localhost/webots-nm-build:r2025a sh -c '
+    for c in acoustics_propagation acoustics_contact speaker; do make -s -C api/controllers/$c release; done &&
+    xvfb-run -a -s "-screen 0 1280x1024x24" python3 test_suite.py --nomake \
+      api/worlds/acoustics_propagation.wbt api/worlds/acoustics_contact.wbt api/worlds/speaker.wbt'
+```
+
+Run `xvfb-run` under a shell, as above, and not as the container's PID 1: as PID 1, it never gets the ready signal from Xvfb.
+
+## linux/arm64
+
+The recipe is the same. Build the image and run `build.sh` on an arm64 host, for example a qc node under Slurm as in `simulation_environment/scripts/dphys/aarch64`. `dependencies/Makefile.linux` selects the Ubuntu packages automatically on non-x86_64 hosts, so no other change is needed. The tarball is `webots-nm-R2025a-aarch64.tar.xz`. 64k-page kernels are fine.
+
+## Selecting this build in simulation_environment
+
+Production installs stock R2025a from the Cyberbotics apt repository as `/usr/local/webots`, through the `webots_shared_world` role.
+
+To select this build instead (not deployed):
+
+1. Publish the tarball and its `.sha256`, for example as a release asset of `neuralmimicry/webots`, tag `nm-r2025a-acoustics-<n>`.
+2. In `ansible/roles/webots_shared_world`, add variables and make the task skip the apt install when the build is `neuralmimicry`:
+   - `simulation_environment_webots_build: stock | neuralmimicry`;
+   - `simulation_environment_webots_tarball_url`;
+   - `simulation_environment_webots_tarball_sha256`.
+
+   The task then unpacks the tarball to `/opt/webots-nm/<tag>/webots` and sets `simulation_environment_webots_home_dir` to that path. `WEBOTS_HOME` already follows that variable.
+3. A native install needs the runtime libraries listed in `Containerfile.runtime` on the host, which must run Ubuntu 24.04. Otherwise, run the service in the runtime image with `WEBOTS_HOME=/usr/local/webots`.
+4. Worlds opt in to non-default acoustics with `WorldInfo { acoustics Acoustics { ... } }`. Microphones start hearing once a controller enables them. Worlds without microphones cost nothing extra.
+5. Web sound needs no change to the Webots page served by cyberbotics.com. `webots_service/app.py` serves `resources/web/wwi/AcousticListener.js` and adds a sound button that connects it to the same stream URL. See `docs/reference/acoustics.md`, "Web Viewers".
+
+The fork reads every R2025a world unchanged. Microphones now deliver real sound. Their default `sensitivity` changed from the unused −50 to −26 dBFS.
