@@ -41,8 +41,8 @@ struct Sound {
   bool need_update;
   bool need_stop;
   bool is_playing;
-  unsigned char *upload_data;  // sound data for uploading to webots
-  int upload_size;             // size of sound data
+  unsigned char *upload_data;       // sound data for uploading to webots
+  int upload_size;                  // size of sound data
   unsigned long long content_hash;  // hash of the last uploaded content (re-upload when the file changes)
   bool has_content_hash;
   struct Sound *next;

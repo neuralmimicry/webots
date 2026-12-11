@@ -53,7 +53,7 @@ from controller.motion import Motion                           # noqa
 
 __all__ = [
     Accelerometer, Altimeter, AnsiCodes, Brake, Camera, CameraRecognitionObject, Compass, Connector, ContactPoint, Display,
-    DistanceSensor, Emitter, Field, GPS, Gyro, InertialUnit, Joystick, Keyboard, LED, Lidar, LidarPoint, LightSensor, Motion,
-    Motor, Mouse, MouseState, Node, PositionSensor, Proto, Radar, RadarTarget, RangeFinder, Receiver, Robot, Skin, Speaker,
-    Supervisor, TouchSensor, VacuumGripper
+    DistanceSensor, Emitter, Field, GPS, Gyro, InertialUnit, Joystick, Keyboard, LED, Lidar, LidarPoint, LightSensor,
+    Microphone, Motion, Motor, Mouse, MouseState, Node, PositionSensor, Proto, Radar, RadarTarget, RangeFinder, Receiver,
+    Robot, Skin, Speaker, Supervisor, TouchSensor, VacuumGripper
 ]

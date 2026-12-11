@@ -159,7 +159,8 @@ int main(int argc, char **argv) {
     ts_assert_double_in_delta(level[i], expected, 0.3, "Wrong level at microphone '%s': %g dBFS instead of %g.", names[i],
                               level[i], expected);
   }
-  ts_assert_double_in_delta(level[1] - level[2], 6.02, 0.2, "Doubling the distance should cost 6 dB (%g).", level[1] - level[2]);
+  ts_assert_double_in_delta(level[1] - level[2], 6.02, 0.2, "Doubling the distance should cost 6 dB (%g).",
+                            level[1] - level[2]);
   ts_assert_double_in_delta(level[1] - level[3], 12.04, 0.2, "Four times the distance should cost 12 dB (%g).",
                             level[1] - level[3]);
 

@@ -39,13 +39,13 @@
 #include <webots/LED.hpp>
 #include <webots/Lidar.hpp>
 #include <webots/LightSensor.hpp>
+#include <webots/Microphone.hpp>
 #include <webots/Motor.hpp>
 #include <webots/Mouse.hpp>
 #include <webots/Pen.hpp>
 #include <webots/PositionSensor.hpp>
 #include <webots/Radar.hpp>
 #include <webots/RangeFinder.hpp>
-#include <webots/Microphone.hpp>
 #include <webots/Receiver.hpp>
 #include <webots/Skin.hpp>
 #include <webots/Speaker.hpp>

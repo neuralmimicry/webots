@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 # Copyright 1996-2026 Cyberbotics Ltd.
+# Copyright 2026 neuralmimicry (fork licence header rule).
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,6 +17,7 @@
 
 """Test that checks that all the source files have the Apache 2 license."""
 
+import re
 import unittest
 import os
 import fnmatch
@@ -80,6 +82,27 @@ PYTHON_OPTIONAL_HEADERS = [
     '#!/usr/bin/env python3',
     '#!/usr/bin/env python',
 ]
+
+
+# neuralmimicry fork: files we wrote or changed carry an extra "Copyright <year> neuralmimicry ..." line,
+# either after the Cyberbotics line (changed upstream files) or instead of it (new files). Both are still
+# Apache 2.0 files, so the check ignores those lines and accepts the header with or without the
+# Cyberbotics line, provided the file has at least one copyright line.
+NEURALMIMICRY_COPYRIGHT = re.compile(r'^(?: \*|//|#) Copyright \d{4}(?:-\d{4})? neuralmimicry\b.*\n', re.MULTILINE)
+
+
+def has_license(content, template):
+    """Return True if content starts with the Apache 2.0 template, allowing the neuralmimicry copyright lines."""
+    if content.startswith(template):
+        return True
+    header = content[:len(template) + 2000]
+    stripped = NEURALMIMICRY_COPYRIGHT.sub('', header, count=4)
+    if stripped == header:
+        return False
+    if stripped.startswith(template):
+        return True
+    cyberbotics_line = next(line for line in template.split('\n') if 'Cyberbotics Ltd.' in line)
+    return stripped.startswith(template.replace(cyberbotics_line + '\n', '', 1))
 
 
 class TestLicense(unittest.TestCase):
@@ -168,13 +191,13 @@ class TestLicense(unittest.TestCase):
                 content = content_file.read()
                 if source.endswith('.c') or source.endswith('.h'):
                     self.assertTrue(
-                        content.startswith(APACHE2_LICENSE_C),
+                        has_license(content, APACHE2_LICENSE_C),
                         msg='Source file "%s" doesn\'t contain the correct Apache 2.0 License:\n%s' %
                             (source, APACHE2_LICENSE_C)
                     )
                 elif source.endswith('.cpp') or source.endswith('.hpp') or source.endswith('.java'):
                     self.assertTrue(
-                        content.startswith(APACHE2_LICENSE_CPP),
+                        has_license(content, APACHE2_LICENSE_CPP),
                         msg='Source file "%s" doesn\'t contain the correct Apache 2.0 License:\n%s' %
                             (source, APACHE2_LICENSE_CPP)
                     )
@@ -183,7 +206,7 @@ class TestLicense(unittest.TestCase):
                         if content.startswith(pythonHeader + '\n'):
                             content = content[len(pythonHeader):].lstrip('\n')
                     self.assertTrue(
-                        content.startswith(APACHE2_LICENSE_PYTHON),
+                        has_license(content, APACHE2_LICENSE_PYTHON),
                         msg='Source file "%s" doesn\'t contain the correct Apache 2.0 License:\n%s' %
                             (source, APACHE2_LICENSE_PYTHON)
                     )

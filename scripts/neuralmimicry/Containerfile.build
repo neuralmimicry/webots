@@ -33,5 +33,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libxcb-xkb1 libxcb-xinput0 libfreeimage3 \
       xvfb xauth x11-utils mesa-utils libgl1-mesa-dri libglx-mesa0 \
       procps psmisc time \
+      openjdk-21-jdk-headless libxerces-c-dev libfox-1.6-dev libgdal-dev libproj-dev libgl2ps-dev \
+      liburdfdom-tools ffmpeg xdg-utils gnupg \
+ && rm -rf /var/lib/apt/lists/*
+# The test suite's dependencies beyond the build (scripts/install/linux_test_dependencies.sh: check_urdf, ffmpeg) and
+# a web browser for robot windows (tests/api/worlds/robot_window_html.wbt), which GitHub's hosted runners provide.
+# Firefox comes from Mozilla's APT repository, for amd64 and arm64 (Ubuntu's firefox package is a snap); the
+# signing key is checked against the fingerprint Mozilla publishes.
+RUN install -d -m 0755 /etc/apt/keyrings \
+ && wget -q https://packages.mozilla.org/apt/repo-signing-key.gpg -O /etc/apt/keyrings/packages.mozilla.org.asc \
+ && gpg -n -q --import --import-options import-show /etc/apt/keyrings/packages.mozilla.org.asc \
+      | grep -q 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3 \
+ && echo "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main" \
+      > /etc/apt/sources.list.d/mozilla.list \
+ && printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' > /etc/apt/preferences.d/mozilla \
+ && apt-get update && apt-get install -y --no-install-recommends firefox \
  && rm -rf /var/lib/apt/lists/*
 ENV WEBOTS_SYSTEM_DEPENDENCIES=1
