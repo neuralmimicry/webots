@@ -57,6 +57,10 @@ Leads, none verified yet:
 - the background Webots is started with `stdout`/`stderr` pipes that nothing reads, so it can block once a pipe fills;
 - interpreter exit waits on the non-daemon thread that runs `tail -f` on `output.txt`.
 
+### Known issue: two x86_64 tests that fail together (open)
+
+`api/robot_window_html` (timeout) and `cache/cache.wbt` (test 1, wrong texture colour, then timeout) failed together in two of the first four x86_64 runs (11 Dec 2026). Both passed on re-run and locally. Re-run the failed jobs. Suspected cause, not yet verified: both depend on fetches from the internet (robot window page assets, GitHub raw textures).
+
 ## Selecting this build in simulation_environment
 
 Production installs stock R2025a from the Cyberbotics apt repository as `/usr/local/webots`, through the `webots_shared_world` role.
