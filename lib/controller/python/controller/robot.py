@@ -38,6 +38,7 @@ from .pen import Pen
 from .position_sensor import PositionSensor
 from .radar import Radar
 from .range_finder import RangeFinder
+from .microphone import Microphone
 from .receiver import Receiver
 from .skin import Skin
 from .speaker import Speaker
@@ -187,6 +188,8 @@ class Robot:
                 self.devices[name] = LightSensor(tag)
             elif type == Node.LINEAR_MOTOR or type == Node.ROTATIONAL_MOTOR:
                 self.devices[name] = Motor(tag)
+            elif type == Node.MICROPHONE:
+                self.devices[name] = Microphone(tag)
             elif type == Node.PEN:
                 self.devices[name] = Pen(tag)
             elif type == Node.POSITION_SENSOR:

@@ -60,6 +60,7 @@ CPPSRC = Accelerometer.cpp \
          LED.cpp \
          Lidar.cpp \
          LightSensor.cpp \
+         Microphone.cpp \
          Motion.cpp \
          Motor.cpp \
          Mouse.cpp \

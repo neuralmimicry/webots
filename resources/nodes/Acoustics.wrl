@@ -1,0 +1,24 @@
+# Copyright 2026 neuralmimicry. Licensed under the Apache License, Version 2.0.
+# The Acoustics node sets the world-level parameters of the simulated sound propagation from sound sources
+# (Speaker devices, contact sounds, motor sounds) to Microphone devices and web listeners.
+# It is used in the WorldInfo.acoustics field. Without it, the default values below apply.
+# The simulation only runs while a microphone or a listener is enabled.
+
+Acoustics {
+  field SFBool  enabled               TRUE  # world switch of the acoustic simulation
+  field SFFloat speedOfSound          343   # [m/s]
+  field SFFloat maxDistance           50    # [m] sources farther from a microphone are not rendered
+  field SFFloat minDistance           0.02  # [m] near-field limit of the 1/r law
+  field SFFloat airAbsorption         0.15  # [dB/m] at 10 kHz (one-pole low-pass, frequency dependent)
+  field SFBool  occlusion             TRUE  # ray casts against bounding objects between source and microphone
+  field SFFloat occlusionAttenuation  6     # [dB] broadband attenuation per occluding Solid
+  field SFFloat occlusionCutoff       1500  # [Hz] low-pass cut-off behind one occluding Solid (diffraction)
+  field SFBool  reflections           TRUE  # first-order image sources on static surfaces around each microphone
+  field SFFloat reflectionCoefficient 0.7   # pressure reflection coefficient of static surfaces [0, 1]
+  field SFFloat reflectionRange       10    # [m] search range of reflecting surfaces
+  field SFFloat reverberationTime     0.3   # [s] RT60 of the late reverberation (0 disables it)
+  field SFFloat reverberationLevel    -18   # [dB] late reverberation energy relative to the direct sound at 1 m
+  field SFFloat contactSoundLevel     80    # [dB SPL] at 1 m of full-scale bump, roll and slide sounds
+  field SFFloat motorSoundLevel       55    # [dB SPL] at 1 m of full-scale motor sounds
+  field SFFloat bridgeLatency         0     # [s] extra delay of sources simulated by other processes
+}

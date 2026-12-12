@@ -25,6 +25,7 @@ WorldInfo {
   field    SFFloat                       dragTorqueScale                5.0       # order of magnitude of the torque applied to an object in the interface
   field    SFInt32                       randomSeed                     0         # defines the seed used internally by the random number generator
   field    MFNode                        contactProperties              []        # contact properties
+  field    SFNode                        acoustics                      NULL      # Acoustics node: simulated sound propagation parameters
 
   # deprecated fields
   deprecatedField SFVec3f                northDirection                 0 1 0     # north direction is now defined by the coordinate system

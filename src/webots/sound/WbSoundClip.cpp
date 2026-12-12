@@ -1,4 +1,5 @@
 // Copyright 1996-2026 Cyberbotics Ltd.
+// Copyright 2026 neuralmimicry (simulated acoustics: PCM kept for the acoustic engine).
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,6 +15,7 @@
 
 #include "WbSoundClip.hpp"
 
+#include "WbAcousticEngine.hpp"
 #include "WbPreferences.hpp"
 #include "WbSoundEngine.hpp"
 #include "WbWaveFile.hpp"
@@ -28,7 +30,7 @@
 #include <AL/al.h>
 #endif
 
-WbSoundClip::WbSoundClip() : mBuffer(0), mSide(0), mBalance(0.0) {
+WbSoundClip::WbSoundClip() : mBuffer(0), mSide(0), mBalance(0.0), mSampleRate(0) {
 }
 
 WbSoundClip::~WbSoundClip() {
@@ -37,8 +39,7 @@ WbSoundClip::~WbSoundClip() {
 }
 
 void WbSoundClip::load(const QString &filename, const QString &extension, QIODevice *device, double balance, int side) {
-  if (!WbSoundEngine::openAL())
-    return;
+  // the sound is decoded even without an audio device: the acoustic simulation needs its samples
   WbWaveFile wave(filename, device);
   wave.loadFromFile(extension, side);
   if (wave.nChannels() > 1)
@@ -49,7 +50,51 @@ void WbSoundClip::load(const QString &filename, const QString &extension, QIODev
   load(&wave);
 }
 
+const std::vector<float> &WbSoundClip::samplesAt(int rate) const {
+  if (rate == mSampleRate || mSampleRate <= 0)
+    return mSamples;
+  for (const std::pair<int, std::vector<float>> &resampled : mResampled) {
+    if (resampled.first == rate)
+      return resampled.second;
+  }
+  mResampled.push_back(std::make_pair(rate, std::vector<float>()));
+  WbAcousticEngine::resample(mSamples, mSampleRate, mResampled.back().second, rate);
+  return mResampled.back().second;
+}
+
+void WbSoundClip::storeSamples(const WbWaveFile *wave) {
+  mSamples.clear();
+  mResampled.clear();
+  mSampleRate = wave->rate();
+  const int channels = wave->nChannels();
+  if (channels < 1 || mSampleRate <= 0)
+    return;
+  if (wave->bitsPerSample() == 16) {
+    const qint16 *pcm = wave->buffer();
+    const qint64 frames = wave->bufferSize() / channels;
+    mSamples.resize(frames);
+    for (qint64 i = 0; i < frames; ++i) {
+      double v = 0.0;
+      for (int c = 0; c < channels; ++c)
+        v += pcm[i * channels + c];
+      mSamples[i] = (float)(v / (32768.0 * channels));
+    }
+  } else if (wave->bitsPerSample() == 8) {
+    // 8-bit WAVE samples are unsigned
+    const quint8 *pcm = reinterpret_cast<const quint8 *>(wave->buffer());
+    const qint64 frames = wave->bufferSize() * 2 / channels;
+    mSamples.resize(frames);
+    for (qint64 i = 0; i < frames; ++i) {
+      double v = 0.0;
+      for (int c = 0; c < channels; ++c)
+        v += pcm[i * channels + c] - 128.0;
+      mSamples[i] = (float)(v / (128.0 * channels));
+    }
+  }
+}
+
 void WbSoundClip::load(const WbWaveFile *wave) {
+  storeSamples(wave);
   if (!WbSoundEngine::openAL())
     return;
 
@@ -81,6 +126,9 @@ void WbSoundClip::load(const WbWaveFile *wave) {
     throw;  // throw up
   }
 
+  // a reload (controller sound file changed) replaces the buffer; the old one is freed if no source uses it any more
+  if (mBuffer)
+    alDeleteBuffers(1, &mBuffer);
   mBuffer = buffer;
 }
 

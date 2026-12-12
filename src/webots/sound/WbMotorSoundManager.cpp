@@ -1,4 +1,5 @@
 // Copyright 1996-2026 Cyberbotics Ltd.
+// Copyright 2026 neuralmimicry (simulated acoustics).
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -14,6 +15,7 @@
 
 #include "WbMotorSoundManager.hpp"
 
+#include "WbAcousticEngine.hpp"
 #include "WbJoint.hpp"
 #include "WbMotor.hpp"
 #include "WbSolid.hpp"
@@ -43,6 +45,7 @@ void WbMotorSoundManager::update() {
       source = gMotorSoundSources[motor];
     else {
       source = WbSoundEngine::createSource();
+      source->setSoundLevel(WbAcousticEngine::parameters().motorSoundLevel);
       gMotorSoundSources[motor] = source;
     }
     assert(source);
@@ -60,6 +63,7 @@ void WbMotorSoundManager::update() {
       if (joint) {
         const WbSolid *solid = joint->solidParent();
         if (solid) {
+          source->setOwner(solid);
           source->setPosition(solid->position());
           source->setVelocity(solid->linearVelocity());
         }

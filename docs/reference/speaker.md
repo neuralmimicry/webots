@@ -12,6 +12,8 @@ Speaker {
 The [Speaker](#speaker) node represents a loudspeaker device that can be embedded onboard a robot or standing in the environment.
 It can be used to play sounds and perform text-to-speech from the controller API.
 
+In the neuralmimicry fork, Speakers are also sources of the simulated acoustics heard by microphones. They gain the `soundLevel`, `polarPattern`, `sound`, `trigger`, `triggerPeriod` and `triggerThreshold` fields and a PCM stream API (`wb_speaker_stream_samples`, `wb_speaker_get_stream_queue`). See [Acoustics](acoustics.md#speaker-additions).
+
 ### Speaker Functions
 
 #### `wb_speaker_play_sound`

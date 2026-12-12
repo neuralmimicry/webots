@@ -42,6 +42,11 @@ const char *wb_speaker_get_language(WbDeviceTag tag);
 void wb_speaker_speak(WbDeviceTag tag, const char *text, double volume);
 bool wb_speaker_is_speaking(WbDeviceTag tag);
 
+// neuralmimicry fork: mono PCM samples (full scale 1.0) queued contiguously and emitted from the next step on
+void wb_speaker_stream_samples(WbDeviceTag tag, const float *samples, int count, int sample_rate);
+// samples queued and not yet emitted (as of the last step, plus the samples written since)
+int wb_speaker_get_stream_queue(WbDeviceTag tag);
+
 #ifdef __cplusplus
 }
 #endif

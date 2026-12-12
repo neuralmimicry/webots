@@ -1,4 +1,5 @@
 // Copyright 1996-2026 Cyberbotics Ltd.
+// Copyright 2026 neuralmimicry (simulated acoustics, PCM streaming, ambient sources).
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -15,10 +16,16 @@
 #ifndef WB_SPEAKER_HPP
 #define WB_SPEAKER_HPP
 
+#include "WbSFDouble.hpp"
+#include "WbSFString.hpp"
 #include "WbSolidDevice.hpp"
 
 #include <QtCore/QMap>
+#include <QtCore/QSet>
 
+class WbAcousticEmitter;
+class WbDownloader;
+class WbSoundClip;
 class WbSoundSource;
 class QDataStream;
 
@@ -38,6 +45,9 @@ public:
   void handleMessage(QDataStream &stream) override;
   void writeAnswer(WbDataStream &) override;
   void postPhysicsStep() override;
+  void preFinalize() override;
+  void reset(const QString &id) override;
+  void downloadAssets() override;
 
 private:
   // private data types
@@ -78,6 +88,31 @@ private:
   void stopAll();
 
   void updateSoundSource(WbSoundSource *source);
+  void updateStreamEmitter();
+  void processAmbient();
+  double contactImpactSpeed();
+
+  // user accessible fields
+  WbSFDouble *mSoundLevel;
+  WbSFString *mPolarPattern;
+  WbSFString *mSound;
+  WbSFString *mTrigger;
+  WbSFDouble *mTriggerPeriod;
+  WbSFDouble *mTriggerThreshold;
+  double mPattern;
+
+  // controller PCM stream (wb_speaker_stream_samples)
+  WbAcousticEmitter *mStreamEmitter;
+  int mLastReportedQueue;
+
+  // ambient sound (played without a controller)
+  WbSoundSource *mAmbientSource;
+  const WbSoundClip *mAmbientClip;
+  WbDownloader *mDownloader;
+  bool mAmbientStarted;
+  double mNextPeriodicTrigger;  // ms
+  double mLastContactTrigger;   // ms
+  QSet<const void *> mTouching;
 
   QMap<QString, WbSoundSource *> mSoundSourcesMap;
   QMap<QString, const WbSoundSource *> mPlayingSoundSourcesMap;
@@ -86,6 +121,12 @@ private:
   QString mControllerDir;
   QString mEngine;
   QString mLanguage;
+
+private slots:
+  void updateSoundLevel();
+  void updatePolarPattern();
+  void updateAmbient();
+  void updateTrigger();
 };
 
 #endif

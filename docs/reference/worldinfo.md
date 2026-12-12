@@ -25,6 +25,7 @@ WorldInfo {
   SFFloat  dragTorqueScale                5.0        # (0, inf)
   SFInt32  randomSeed                     0          # {-1, [0, inf)}
   MFNode   contactProperties              []         # {ContactProperties, PROTO}
+  SFNode   acoustics                      NULL       # {Acoustics}
 }
 ```
 
@@ -136,3 +137,5 @@ The value of the seed should be either non-negative or -1, if the value is -1 a 
 Using a time-based seed makes simulations non-reproducible.
 
 - The `contactProperties` field allows to specifiy a number of [ContactProperties](contactproperties.md) nodes that define the behavior when [Solid](solid.md) nodes collide.
+
+- The `acoustics` field may contain an [Acoustics](acoustics.md) node that tunes the simulated sound propagation heard by [Microphone](acoustics.md#microphone) devices (neuralmimicry fork).

@@ -1,4 +1,5 @@
 // Copyright 1996-2026 Cyberbotics Ltd.
+// Copyright 2026 neuralmimicry (simulated acoustics).
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -16,10 +17,15 @@
 #define WB_MICROPHONE_HPP
 
 #include "WbSFDouble.hpp"
+#include "WbSFInt.hpp"
+#include "WbSFString.hpp"
 #include "WbSolidDevice.hpp"
 
+class WbAcousticReceiver;
 class WbSensor;
 
+// A mono microphone. While enabled, the acoustic simulation (WbAcousticEngine) renders its signal block by block at
+// every basic time step; each refresh sends every sample rendered since the previous one (contiguous stream).
 class WbMicrophone : public WbSolidDevice {
   Q_OBJECT
 
@@ -37,34 +43,44 @@ public:
   void handleMessage(QDataStream &stream) override;
   void writeAnswer(WbDataStream &stream) override;
   void writeConfigure(WbDataStream &stream) override;
+  void postPhysicsStep() override;
+  void reset(const QString &id) override;
 
   // field accessors
   double aperture() const { return mAperture->value(); }
   double sensitivity() const { return mSensitivity->value(); }
+  int sampleRate() const { return mSampleRate->value(); }
 
-  // receive sample from plugin
-  void receiveSoundSample(char *sample, int size);
+  WbAcousticReceiver *receiver() const { return mReceiver; }
 
-signals:
-  void soundSampleRequested(double lastUpdate);
-
-protected:
 private:
   // user accessible fields
   WbSFDouble *mAperture;
   WbSFDouble *mSensitivity;
+  WbSFInt *mSampleRate;
+  WbSFString *mSampleFormat;
+  WbSFString *mPolarPattern;
+  WbSFDouble *mSelfNoise;
 
   WbSensor *mSensor;
-  char *mSoundSample;  // current sound sample
-  int mSampleSize;     // size of current sound sample
+  WbAcousticReceiver *mReceiver;
+  double mLastAnswerTime;  // simulation time of the last answer, to leave immediate answers untouched
+  double mLastDelivery;    // simulation time covered by the last delivered sample block
+  bool mWarnedDisabled;
 
   WbMicrophone &operator=(const WbMicrophone &);  // non copyable
   WbNode *clone() const override { return new WbMicrophone(*this); }
   void init();
-  void computeValue();
+  void updateReceiverEnabled();
+  QByteArray takeSamples();
 
 private slots:
   void updateAperture();
+  void updateSensitivity();
+  void updateSampleRate();
+  void updateSampleFormat();
+  void updatePolarPattern();
+  void updateSelfNoise();
 };
 
 #endif

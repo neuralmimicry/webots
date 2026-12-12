@@ -1,0 +1,45 @@
+# Copyright 2026 neuralmimicry.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Build environment for the neuralmimicry Webots fork (R2027a + simulated acoustics).
+# Architecture neutral: the same file builds the linux/amd64 and the linux/arm64 image.
+# Every dependency comes from Ubuntu packages (Qt 6, OIS 1.3, SVOX pico, assimp, OpenAL), selected by
+# WEBOTS_SYSTEM_DEPENDENCIES=1 (see dependencies/Makefile.linux), so the build does not download the
+# x86_64-only prebuilt archives from cyberbotics.com.
+# BASE selects the Ubuntu release: 24.04 by default (Qt 6.4.2, assimp 5.3, GCC 13), or 26.04 with
+#   --build-arg BASE=docker.io/library/ubuntu:26.04 (Qt 6.10.2, assimp 6.0, GCC 15).
+# The image also runs the headless tests (Xvfb, Mesa llvmpipe).
+ARG BASE=docker.io/library/ubuntu:24.04
+FROM ${BASE}
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential git lsb-release cmake swig pkg-config file ca-certificates \
+      python3 python3-dev python3-numpy wget curl zip unzip pbzip2 xz-utils bzip2 patchelf \
+      libglu1-mesa-dev libgl-dev libegl-dev libglib2.0-dev libfreetype-dev libxml2-dev \
+      libboost-dev libssh-dev libzip-dev libreadline-dev libopenal-dev zlib1g-dev \
+      libassimp-dev libois-dev libttspico-dev libttspico-utils \
+      qt6-base-dev qt6-base-dev-tools qt6-websockets-dev libqt6opengl6-dev \
+      qt6-declarative-dev qt6-l10n-tools qt6-tools-dev-tools libqt6svg6 \
+      qt6-qpa-plugins libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+      libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
+      libxcb-xkb1 libxcb-xinput0 libfreeimage3 \
+      xvfb xauth x11-utils mesa-utils libgl1-mesa-dri libglx-mesa0 \
+      procps psmisc time \
+      openjdk-21-jdk-headless libxerces-c-dev libfox-1.6-dev libgdal-dev libproj-dev libgl2ps-dev \
+      liburdfdom-tools ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
+# The last two lines are the test suite's: the controllers' extra build dependencies, check_urdf and ffmpeg
+# (scripts/install/linux_test_dependencies.sh). No web browser: CI runs the suite with GITHUB_ACTIONS set, so it
+# skips tests/api/worlds/robot_window_html.wbt on Linux, as upstream's CI does since R2027a.
+ENV WEBOTS_SYSTEM_DEPENDENCIES=1

@@ -39,6 +39,7 @@
 #include <webots/LED.hpp>
 #include <webots/Lidar.hpp>
 #include <webots/LightSensor.hpp>
+#include <webots/Microphone.hpp>
 #include <webots/Motor.hpp>
 #include <webots/Mouse.hpp>
 #include <webots/Pen.hpp>
@@ -545,6 +546,9 @@ Device *Robot::getOrCreateDevice(int tag) {
       case WB_NODE_LINEAR_MOTOR:
       case WB_NODE_ROTATIONAL_MOTOR:
         deviceList[otherTag] = createMotor(otherTag);
+        break;
+      case WB_NODE_MICROPHONE:
+        deviceList[otherTag] = new Microphone(otherTag);  // no factory method: keeps the Robot vtable unchanged
         break;
       case WB_NODE_PEN:
         deviceList[otherTag] = createPen(otherTag);

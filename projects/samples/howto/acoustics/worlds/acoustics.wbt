@@ -1,0 +1,102 @@
+#VRML_SIM R2027a utf8
+
+EXTERNPROTO "webots://projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "webots://projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "webots://projects/objects/floors/protos/RectangleArena.proto"
+EXTERNPROTO "webots://projects/robots/gctronic/e-puck/protos/E-puck.proto"
+
+WorldInfo {
+  info [
+    "Simulated acoustics (neuralmimicry fork). The caller streams a 1.2 kHz beep through its Speaker"
+    "(Speaker PCM stream API); the e-puck hears it with two cardioid microphones pointing left and right"
+    "and turns toward the louder side (phonotaxis). Move the caller with the mouse: the e-puck follows."
+    "The arena walls reflect the sound and add reverberation; the bouncing ball makes contact sounds."
+  ]
+  title "Acoustics"
+  basicTimeStep 8
+  contactProperties [
+    ContactProperties {
+    }
+  ]
+  acoustics Acoustics {
+    motorSoundLevel 40
+  }
+}
+Viewpoint {
+  orientation -0.3810684897571042 0.3810684897571042 0.8423619247262304 1.74
+  position 0.2 -3.6 3.2
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+RectangleArena {
+  floorSize 3 3
+  wallHeight 0.3
+}
+Robot {
+  translation 1 0.8 0
+  children [
+    Pose {
+      translation 0 0 0.06
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.9 0.4 0.1
+            roughness 0.5
+            metalness 0
+          }
+          geometry Cylinder {
+            height 0.12
+            radius 0.05
+          }
+        }
+      ]
+    }
+    Speaker {
+      translation 0 0 0.1
+    }
+  ]
+  name "caller"
+  controller "acoustics_caller"
+}
+E-puck {
+  translation -0.8 -0.6 0
+  rotation 0 0 1 3.14159
+  controller "acoustics_listener"
+  turretSlot [
+    Microphone {
+      translation 0 0.03 0
+      rotation 0 0 1 1.5708
+      name "left microphone"
+      polarPattern "cardioid"
+    }
+    Microphone {
+      translation 0 -0.03 0
+      rotation 0 0 1 -1.5708
+      name "right microphone"
+      polarPattern "cardioid"
+    }
+  ]
+}
+Solid {
+  translation 0 0.5 0.6
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.2 0.5 0.9
+        roughness 0.3
+        metalness 0
+      }
+      geometry DEF BALL Sphere {
+        radius 0.04
+      }
+    }
+  ]
+  name "ball"
+  boundingObject USE BALL
+  physics Physics {
+    density -1
+    mass 0.2
+  }
+}

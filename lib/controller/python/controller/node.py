@@ -339,6 +339,7 @@ Node.WORLD_INFO = constant('NODE_WORLD_INFO')
 Node.ZOOM = constant('NODE_ZOOM')
 Node.MICROPHONE = constant('NODE_MICROPHONE')
 Node.RADIO = constant('NODE_RADIO')
+Node.ACOUSTICS = constant('NODE_ACOUSTICS')
 
 wb.wb_supervisor_field_get_mf_node.restype = ctypes.c_void_p
 wb.wb_supervisor_field_get_sf_node.restype = ctypes.c_void_p
