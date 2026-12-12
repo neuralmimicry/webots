@@ -1,4 +1,4 @@
-# Copyright 1996-2024 Cyberbotics Ltd.
+# Copyright 1996-2026 Cyberbotics Ltd.
 # Copyright 2026 neuralmimicry (Python wrapper for the Microphone device and Speaker PCM streaming).
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
