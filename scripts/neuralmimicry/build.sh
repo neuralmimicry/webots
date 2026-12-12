@@ -45,7 +45,12 @@ stamp controller; make -j"$N" -C src/controller release
 stamp resources; make -j"$N" -C resources release
 # every project (controllers, libraries, plugins, robot windows), as upstream's release target builds them,
 # so that the sample worlds run from the package
-stamp projects; make -j"$N" -C projects release
+# (projects/robots/gctronic/e-puck/transfer downloads the xc16 compiler from cyberbotics.com, which sometimes fails
+# with a network error: retry once, incrementally, after removing a partial download)
+stamp projects; make -j"$N" -C projects release || {
+  rm -f projects/robots/gctronic/e-puck/transfer/xc16-*.zip*
+  stamp projects, retry; make -j"$N" -C projects release
+}
 stamp built
 file bin/webots-bin lib/controller/libController.so
 if [ "${1:-}" = package ]; then
