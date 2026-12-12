@@ -215,9 +215,9 @@ jobs:
           - runner: ubuntu-24.04
             arch: x86_64
             blocking: true
-          # Informational until upstream's test runner works on aarch64 (upstream never runs it there): every test
-          # passes, but the runner misses the background Webots' port warning in the rendering group and hangs after
-          # "Test suite complete". See "Known issue" in scripts/neuralmimicry/README.md.
+          # Informational until upstream's tests work on aarch64 (upstream never runs them there): physics/determinism.wbt
+          # hangs, because tests/lib/file_utils.h compares fgetc() stored in a char with EOF and char is unsigned on
+          # aarch64. Every other group passes. See "Known issue" in scripts/neuralmimicry/README.md.
           - runner: ubuntu-24.04-arm
             arch: aarch64
             blocking: false

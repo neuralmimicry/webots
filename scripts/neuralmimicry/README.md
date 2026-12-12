@@ -61,14 +61,14 @@ The recipe is the same. Build the image and run `build.sh` on an arm64 host, for
 
 CI runs the whole test suite on both architectures. On aarch64 it is informational (`continue-on-error`) until this is fixed. Upstream never runs its suite on aarch64.
 
-Observed on run 48839687197 (11 Dec 2026), at commit 24a9625:
-- every test passed;
-- the rendering group recorded `FAILURE: Webots listened on a port that was in use.`, because its Webots stderr lacked the "1234 ... 1235" warning, although the background Webots was still alive;
-- after `Test suite complete`, `test_suite.py` never exited, and the job ran until the timeout.
+On R2027a (run 48973758364, 12 Dec 2026, at commit 5a0bcfc9), upstream's new test harness fixed the R2025a problems: the suite exits as soon as it prints `Test suite complete`, and the rendering group finds the port warning. One upstream test bug remains:
+- `physics/determinism.wbt` hangs on its second run, so the test suite stops that Webots after 10 minutes (`FAILURE: Webots has been terminated by the test suite script`), and the 22 physics worlds after it do not run;
+- the cause is `compare_file_content()` in `tests/lib/file_utils.h`: it stores `fgetc()` in a `char` and loops until it equals `EOF`. `char` is unsigned on aarch64, so the loop never ends. The function also opens its first file twice, so it never compares the two files;
+- every other group passed.
 
-Leads, none verified yet:
-- the background Webots is started with `stdout`/`stderr` pipes that nothing reads, so it can block once a pipe fills;
-- interpreter exit waits on the non-daemon thread that runs `tail -f` on `output.txt`.
+This is in upstream's test code and is left as it is in the fork. The aarch64 suite can become blocking once upstream fixes it.
+
+On R2025a (run 48839687197, 11 Dec 2026), every test passed, but the rendering group missed the "1234 ... 1235" port warning and `test_suite.py` never exited after `Test suite complete`.
 
 ### Known issue: two x86_64 tests that fail together (open)
 
