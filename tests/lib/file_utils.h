@@ -51,7 +51,8 @@ bool compare_file_content(const char *fn1, const char *fn2) {
   if (f1 == NULL || f2 == NULL)
     return false;
 
-  char c1, c2;
+  // fgetc() returns an int: stored in a char, EOF is never seen where char is unsigned (aarch64)
+  int c1, c2;
   do {
     c1 = fgetc(f1);
     c2 = fgetc(f2);
