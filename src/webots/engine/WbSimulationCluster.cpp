@@ -836,11 +836,15 @@ void WbSimulationCluster::odeNearCallback(void *data, dGeomID o1, dGeomID o2) {
   wg1->setColliding();
   wg2->setColliding();
 
+  // a body whose physics is paused from a Supervisor must stay disabled
+  const bool b1Paused = b1 && s1->isPhysicsPausedBySupervisor();
+  const bool b2Paused = b2 && s2->isPhysicsPausedBySupervisor();
+
   // if the geometry of one colliding object has changed this step, we need to enable the other body
   // (otherwise if the changed geometry is kinematic the other body will not move)
   if (odeGeomData1->lastChangeTime() > 0.0) {
     if (odeGeomData1->lastChangeTime() >= WbSimulationState::instance()->time()) {
-      if (b2)
+      if (b2 && !b2Paused)
         dBodyEnable(b2);
     } else
       odeGeomData1->setLastChangeTime(0.0);
@@ -848,22 +852,31 @@ void WbSimulationCluster::odeNearCallback(void *data, dGeomID o1, dGeomID o2) {
 
   if (odeGeomData2->lastChangeTime() > 0.0) {
     if (odeGeomData2->lastChangeTime() >= WbSimulationState::instance()->time()) {
-      if (b1)
+      if (b1 && !b1Paused)
         dBodyEnable(b1);
     } else
       odeGeomData2->setLastChangeTime(0.0);
   }
 
-  if (b1 && odeGeomData1->enableForContactPoint())
+  if (b1 && !b1Paused && odeGeomData1->enableForContactPoint())
     dBodyEnable(b1);
 
-  if (b2 && odeGeomData2->enableForContactPoint())
+  if (b2 && !b2Paused && odeGeomData2->enableForContactPoint())
     dBodyEnable(b2);
   // no need to create contact joints for contacts between disable bodies and kinematic solids
   const bool b1Disabled = b1 && !dBodyIsEnabled(b1);
   const bool b2Disabled = b2 && !dBodyIsEnabled(b2);
   if ((s1->isKinematic() && b2Disabled) || (s2->isKinematic() && b1Disabled) || (b1Disabled && b2Disabled))
     return;
+
+  // a disabled body whose physics is paused from a Supervisor behaves like the static environment: a contact joint
+  // attached to it would wake it up in the next physics step
+  dBodyID jointBody1 = b1;
+  dBodyID jointBody2 = b2;
+  if (b1Paused && b1Disabled)
+    jointBody1 = NULL;
+  else if (b2Paused && b2Disabled)
+    jointBody2 = NULL;
 
   // From now on, solids have a non-null body
   // So, we can fill the contact surface parameters.
@@ -876,16 +889,16 @@ void WbSimulationCluster::odeNearCallback(void *data, dGeomID o1, dGeomID o2) {
     cl->fillSurfaceParameters(contactProperties, s1, s2, wg1, wg2, &contact[i]);
 
     // add these joints to the simulation
-    dWorldID jointWorld = b1 ? dBodyGetWorld(b1) : dBodyGetWorld(b2);
+    dWorldID jointWorld = jointBody1 ? dBodyGetWorld(jointBody1) : dBodyGetWorld(jointBody2);
 
     cJointCreationMutex->lock();
     dJointGroupID group = 0;
-    if (b1 == NULL || (s1->isKinematic() && !s2->isKinematic()))
-      group = cl->bodyContactJointGroup(b2);
+    if (jointBody1 == NULL || (s1->isKinematic() && !s2->isKinematic()))
+      group = cl->bodyContactJointGroup(jointBody2);
     else
-      group = cl->bodyContactJointGroup(b1);
+      group = cl->bodyContactJointGroup(jointBody1);
     dJointID contactJoint = dJointCreateContact(jointWorld, group, &contact[i]);
-    dJointAttach(contactJoint, b1, b2);
+    dJointAttach(contactJoint, jointBody1, jointBody2);
     cJointCreationMutex->unlock();
 
     // record contact points for graphical and sound rendering

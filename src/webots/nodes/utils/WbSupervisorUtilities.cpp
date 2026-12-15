@@ -1048,6 +1048,24 @@ void WbSupervisorUtilities::handleMessage(QDataStream &stream) {
       }
       return;
     }
+    case C_SUPERVISOR_NODE_PAUSE_PHYSICS:
+    case C_SUPERVISOR_NODE_RESUME_PHYSICS: {
+      unsigned int id;
+
+      stream >> id;
+
+      const bool pause = byte == C_SUPERVISOR_NODE_PAUSE_PHYSICS;
+      const char *const functionName = pause ? "wb_supervisor_node_pause_physics()" : "wb_supervisor_node_resume_physics()";
+      WbNode *const node = getProtoParameterNodeInstance(id, functionName);
+      WbSolid *const solid = dynamic_cast<WbSolid *>(node);
+      if (!solid)
+        mRobot->warn(tr("%1 can exclusively be used with a Solid").arg(functionName));
+      else if (pause)
+        solid->pausePhysicsFromSupervisor();
+      else
+        solid->resumePhysicsFromSupervisor();
+      return;
+    }
     case C_SUPERVISOR_NODE_RESTART_CONTROLLER: {
       unsigned int id;
 
@@ -1115,7 +1133,8 @@ void WbSupervisorUtilities::handleMessage(QDataStream &stream) {
           const WbVector3 position =
             solid->computedGlobalCenterOfMass() - solid->solidMerger()->solid()->computedGlobalCenterOfMass();
           dBodyAddForceAtRelPos(body, force.x(), force.y(), force.z(), position.x(), position.y(), position.z());
-          dBodyEnable(body);
+          if (!solid->isPhysicsPausedBySupervisor())  // otherwise the force is discarded on resume
+            dBodyEnable(body);
         } else
           mRobot->warn(tr("wb_supervisor_node_add_force() can't be used with a kinematic Solid"));
       } else
@@ -1146,7 +1165,8 @@ void WbSupervisorUtilities::handleMessage(QDataStream &stream) {
           WbVector3 force(fx, fy, fz);
           if (relative == 1)
             force = solidMatrix.extracted3x3Matrix() * force;
-          dBodyEnable(body);
+          if (!solid->isPhysicsPausedBySupervisor())  // otherwise the force is discarded on resume
+            dBodyEnable(body);
           dBodyAddForceAtPos(body, force.x(), force.y(), force.z(), offset.x(), offset.y(), offset.z());
         } else
           mRobot->warn(tr("wb_supervisor_node_add_force_with_offset() can't be used with a kinematic Solid"));
@@ -1173,7 +1193,8 @@ void WbSupervisorUtilities::handleMessage(QDataStream &stream) {
           torque = solid->matrix().extracted3x3Matrix() * torque;
         const dBodyID body = solid->bodyMerger();
         if (body) {
-          dBodyEnable(body);
+          if (!solid->isPhysicsPausedBySupervisor())  // otherwise the torque is discarded on resume
+            dBodyEnable(body);
           dBodyAddTorque(body, torque.x(), torque.y(), torque.z());
         } else
           mRobot->warn(tr("wb_supervisor_node_add_torque() can't be used with a kinematic Solid"));

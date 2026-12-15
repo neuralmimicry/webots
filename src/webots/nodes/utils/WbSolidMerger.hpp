@@ -52,7 +52,10 @@ public:
   bool isSet() const;
 
   void setBodyArtificiallyDisabled(bool disabled);
-  bool isBodyArtificiallyDisabled() const { return mBodyArtificiallyDisabled; }
+  bool isBodyArtificiallyDisabled() const { return mBodyArtificiallyDisabled || mPhysicsPausedBySupervisor; }
+  // the body stays disabled until the physics is resumed, see wb_supervisor_node_pause_physics()
+  void setPhysicsPausedBySupervisor(bool paused);
+  bool isPhysicsPausedBySupervisor() const { return mPhysicsPausedBySupervisor; }
 
 public slots:
   void setOdeDamping();
@@ -69,6 +72,7 @@ private:
   dBodyID mBody;
   QMap<WbSolid *, dMass *> mMergedSolids;
   bool mBodyArtificiallyDisabled;
+  bool mPhysicsPausedBySupervisor;
 
   void addMassToBody();
   void mergeMasses();

@@ -2134,6 +2134,9 @@ void WbSolid::reset(const QString &id) {
     setTranslation(translationFromFile(id));
     setRotation(rotationFromFile(id));
   }
+  // the physics paused from a Supervisor is not part of the initial state
+  if (id == "__init__" && isSolidMerger())
+    mSolidMerger->setPhysicsPausedBySupervisor(false);
   resetSingleSolidPhysics();
   resetContactPointsAndSupportPolygon();
   resetContactPoints();
@@ -2338,6 +2341,28 @@ void WbSolid::resumePhysics() {
 
   foreach (WbSolid *const solid, mSolidChildren)
     solid->resumePhysics();
+}
+
+void WbSolid::pausePhysicsFromSupervisor() {
+  if (mSolidMerger)
+    mSolidMerger->setPhysicsPausedBySupervisor(true);
+
+  foreach (WbSolid *const solid, mSolidChildren)
+    solid->pausePhysicsFromSupervisor();
+}
+
+void WbSolid::resumePhysicsFromSupervisor() {
+  if (mSolidMerger)
+    mSolidMerger->setPhysicsPausedBySupervisor(false);
+  // like resumePhysics(): restart at rest (also resets the current velocity of the motors, but not their targets)
+  resetSingleSolidPhysics();
+
+  foreach (WbSolid *const solid, mSolidChildren)
+    solid->resumePhysicsFromSupervisor();
+}
+
+bool WbSolid::isPhysicsPausedBySupervisor() const {
+  return mSolidMerger && mSolidMerger->isPhysicsPausedBySupervisor();
 }
 
 ///////////////////////////////

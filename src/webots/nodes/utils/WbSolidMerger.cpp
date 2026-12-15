@@ -32,7 +32,8 @@ WbSolidMerger::WbSolidMerger(WbSolid *solid) :
   mSolid(solid),
   mSpace(NULL),
   mCenterOfMass(0.0, 0.0, 0.0),
-  mBodyArtificiallyDisabled(false) {
+  mBodyArtificiallyDisabled(false),
+  mPhysicsPausedBySupervisor(false) {
   assert(mSolid);
   mBody = dBodyCreate(WbOdeContext::instance()->world());
   mOdeMass = new dMass;  // stores inertia relative the merger's CoM and its solid frame
@@ -351,7 +352,7 @@ void WbSolidMerger::setGeomAndBodyPositions(bool zeroVelocities, bool resetJoint
   setGeomOffsetPositions();
 
   // Wake up
-  if (!mBodyArtificiallyDisabled)
+  if (!isBodyArtificiallyDisabled())
     dBodyEnable(mBody);
 
   // Resets velocities as if the object was moved gently
@@ -389,7 +390,7 @@ void WbSolidMerger::setOdeAutoDisable() {
   const WbWorldInfo *const wi = WbWorld::instance()->worldInfo();
   connect(wi, &WbWorldInfo::physicsDisableChanged, this, &WbSolidMerger::setOdeAutoDisable, Qt::UniqueConnection);
 
-  if (!mBodyArtificiallyDisabled)
+  if (!isBodyArtificiallyDisabled())
     dBodyEnable(mBody);
   const double t = wi->physicsDisableTime();
   if (t > 0.0) {
@@ -437,6 +438,22 @@ void WbSolidMerger::setBodyArtificiallyDisabled(bool disabled) {
       if (odeGeomData)
         odeGeomData->setEnableForContactPoint(true);
     }
-  } else
+  } else if (!mPhysicsPausedBySupervisor)
     dBodyEnable(mBody);
+}
+
+void WbSolidMerger::setPhysicsPausedBySupervisor(bool paused) {
+  if (paused) {
+    mPhysicsPausedBySupervisor = true;
+    dBodyDisable(mBody);
+  } else if (mPhysicsPausedBySupervisor) {
+    mPhysicsPausedBySupervisor = false;
+    // restart at rest, discarding the forces and torques accumulated while the body was disabled
+    dBodySetLinearVel(mBody, 0.0, 0.0, 0.0);
+    dBodySetAngularVel(mBody, 0.0, 0.0, 0.0);
+    dBodySetForce(mBody, 0.0, 0.0, 0.0);
+    dBodySetTorque(mBody, 0.0, 0.0, 0.0);
+    if (!mBodyArtificiallyDisabled)
+      dBodyEnable(mBody);
+  }
 }

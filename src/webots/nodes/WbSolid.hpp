@@ -152,6 +152,11 @@ public:
   // pause/resume physics computation on the current solid and its descandants
   void pausePhysics(bool resumeAutomatically = false) override;
   void resumePhysics() override;
+  // pause/resume physics computation from a Supervisor: unlike pausePhysics(), the bodies stay disabled until
+  // resumePhysicsFromSupervisor() is called, and other bodies collide with them as with the static environment
+  void pausePhysicsFromSupervisor();
+  void resumePhysicsFromSupervisor();
+  bool isPhysicsPausedBySupervisor() const;
 
   // handle artifical moves triggered by the user or a Supervisor
   void jerk(bool resetVelocities = true, bool rootJerk = true) override;
