@@ -15,6 +15,7 @@
 #ifndef WB_CONTROLLED_WORLD_HPP
 #define WB_CONTROLLED_WORLD_HPP
 
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QList>
 #include "WbSimulationWorld.hpp"  // TODO: should we rename WbSimulationWorld to WbSimulatedWorld ?
 
@@ -77,12 +78,19 @@ private:
   void retryStepLater();
   void processWaitingStep();
 
+  // wait for controller synchronization while the simulation is running (fast or real-time mode)
+  bool mWaitingWhileRunning;         // a step of the running simulation waits for a controller request
+  QElapsedTimer mFastModeWaitTimer;  // how long that step has been waiting in fast mode
+  void waitForControllersWhileRunning();
+  void stopWaitingWhileRunning();
+
   // avoid executing a new step before the current one is completed
   bool mIsExecutingStep;  // flag indicating if a step is currently being processed
   bool mHasWaitingStep;   // flag indicating if a new step execution has been requested
 
 private slots:
   void updateCurrentRobotController();
+  void stepAfterControllerRequest();
   void waitForRobotWindowIfNeededAndCompleteStep();
 };
 

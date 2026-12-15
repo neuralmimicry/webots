@@ -52,6 +52,9 @@ public:
 
   void pauseStepTimer();
   void restartStepTimer();
+  // while a fast-mode step waits for a controller, poll only at the basic time step instead of continuously
+  void slowDownFastStepTimer();
+  void restoreFastStepTimer();
 
   virtual void step();
 
