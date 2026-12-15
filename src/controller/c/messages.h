@@ -98,8 +98,10 @@
 #define C_SUPERVISOR_NODE_SET_JOINT_POSITION 76
 #define C_SUPERVISOR_NODE_EXPORT_STRING 77
 #define C_SUPERVISOR_NODE_GET_PROTO 78
-#define C_SUPERVISOR_NODE_PAUSE_PHYSICS 104
-#define C_SUPERVISOR_NODE_RESUME_PHYSICS 105
+// neuralmimicry fork: messages of the fork use 200 and above, far from the upstream range, so that new upstream messages
+// cannot collide with them
+#define C_SUPERVISOR_NODE_PAUSE_PHYSICS 200
+#define C_SUPERVISOR_NODE_RESUME_PHYSICS 201
 
 // ctr <-> sim
 #define C_SUPERVISOR_SIMULATION_RESET 55

@@ -52,10 +52,16 @@ public:
   bool isSet() const;
 
   void setBodyArtificiallyDisabled(bool disabled);
-  bool isBodyArtificiallyDisabled() const { return mBodyArtificiallyDisabled || mPhysicsPausedBySupervisor; }
-  // the body stays disabled until the physics is resumed, see wb_supervisor_node_pause_physics()
-  void setPhysicsPausedBySupervisor(bool paused);
-  bool isPhysicsPausedBySupervisor() const { return mPhysicsPausedBySupervisor; }
+  bool isBodyArtificiallyDisabled() const { return mBodyArtificiallyDisabled || isPausedBySupervisor(); }
+  // whether the physics of the body is paused by wb_supervisor_node_pause_physics(): the pause is stored in the solids (see
+  // WbSolid::pausePhysicsFromSupervisor()), so that it also applies to bodies created or rebuilt while it lasts
+  bool isPausedBySupervisor() const;
+  // keeps a paused body disabled and at rest; called for every paused body before each physics step
+  static void startHoldingPausedBodies() { ++cHoldCounter; }
+  // justPaused: the pause has just been requested, see detachContactsFromOtherBodies()
+  void holdPausedBody(bool justPaused);
+  // whether the body was held paused before the current physics step: cheap and thread-safe, for the collision callback
+  bool isBodyHeldPaused() const;
 
 public slots:
   void setOdeDamping();
@@ -72,9 +78,11 @@ private:
   dBodyID mBody;
   QMap<WbSolid *, dMass *> mMergedSolids;
   bool mBodyArtificiallyDisabled;
-  bool mPhysicsPausedBySupervisor;
+  static int cHoldCounter;
+  int mHoldCounter;
 
   void addMassToBody();
+  void detachContactsFromOtherBodies();
   void mergeMasses();
   void setGeomOffsetPositions();
   void subtractSolidMass(WbSolid *solid);

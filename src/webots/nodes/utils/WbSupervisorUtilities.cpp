@@ -1057,13 +1057,32 @@ void WbSupervisorUtilities::handleMessage(QDataStream &stream) {
       const bool pause = byte == C_SUPERVISOR_NODE_PAUSE_PHYSICS;
       const char *const functionName = pause ? "wb_supervisor_node_pause_physics()" : "wb_supervisor_node_resume_physics()";
       WbNode *const node = getProtoParameterNodeInstance(id, functionName);
+      if (!node)
+        return;  // already reported
       WbSolid *const solid = dynamic_cast<WbSolid *>(node);
-      if (!solid)
+      if (!solid) {
         mRobot->warn(tr("%1 can exclusively be used with a Solid").arg(functionName));
-      else if (pause)
-        solid->pausePhysicsFromSupervisor();
-      else
-        solid->resumePhysicsFromSupervisor();
+        return;
+      }
+      if (!pause) {
+        if (solid->resumePhysicsFromSupervisor() == WbSolid::PHYSICS_PAUSED_BY_UPPER_SOLID)
+          mRobot->warn(tr("%1: the physics of '%2' stays paused because an upper Solid is paused.")
+                         .arg(functionName)
+                         .arg(solid->usefulName()));
+        return;
+      }
+      // the pause must hold: ODE moves a disabled body with any enabled body it shares or is linked to by a joint
+      const WbSolid *const upperSolid = solid->upperSolid();
+      const bool sharesUpperBody = solid->solidMerger() && !solid->isSolidMerger();
+      const bool linkedToUpperBody = solid->jointParent() && upperSolid && upperSolid->isDynamic();
+      if ((sharesUpperBody || linkedToUpperBody) && !upperSolid->isBodyPausedBySupervisor()) {
+        mRobot->warn(tr("%1: '%2' %3 the body of its upper Solid, which is not paused: pause the upper Solid instead.")
+                       .arg(functionName)
+                       .arg(solid->usefulName())
+                       .arg(sharesUpperBody ? tr("shares") : tr("is linked by a joint to")));
+        return;
+      }
+      solid->pausePhysicsFromSupervisor();
       return;
     }
     case C_SUPERVISOR_NODE_RESTART_CONTROLLER: {
@@ -1133,7 +1152,7 @@ void WbSupervisorUtilities::handleMessage(QDataStream &stream) {
           const WbVector3 position =
             solid->computedGlobalCenterOfMass() - solid->solidMerger()->solid()->computedGlobalCenterOfMass();
           dBodyAddForceAtRelPos(body, force.x(), force.y(), force.z(), position.x(), position.y(), position.z());
-          if (!solid->isPhysicsPausedBySupervisor())  // otherwise the force is discarded on resume
+          if (!solid->isBodyPausedBySupervisor())  // otherwise the force is discarded on resume
             dBodyEnable(body);
         } else
           mRobot->warn(tr("wb_supervisor_node_add_force() can't be used with a kinematic Solid"));
@@ -1165,7 +1184,7 @@ void WbSupervisorUtilities::handleMessage(QDataStream &stream) {
           WbVector3 force(fx, fy, fz);
           if (relative == 1)
             force = solidMatrix.extracted3x3Matrix() * force;
-          if (!solid->isPhysicsPausedBySupervisor())  // otherwise the force is discarded on resume
+          if (!solid->isBodyPausedBySupervisor())  // otherwise the force is discarded on resume
             dBodyEnable(body);
           dBodyAddForceAtPos(body, force.x(), force.y(), force.z(), offset.x(), offset.y(), offset.z());
         } else
@@ -1193,7 +1212,7 @@ void WbSupervisorUtilities::handleMessage(QDataStream &stream) {
           torque = solid->matrix().extracted3x3Matrix() * torque;
         const dBodyID body = solid->bodyMerger();
         if (body) {
-          if (!solid->isPhysicsPausedBySupervisor())  // otherwise the torque is discarded on resume
+          if (!solid->isBodyPausedBySupervisor())  // otherwise the torque is discarded on resume
             dBodyEnable(body);
           dBodyAddTorque(body, torque.x(), torque.y(), torque.z());
         } else

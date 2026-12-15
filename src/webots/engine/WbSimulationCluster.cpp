@@ -33,6 +33,7 @@
 #include "WbRobot.hpp"
 #include "WbSimulationState.hpp"
 #include "WbSolid.hpp"
+#include "WbSolidMerger.hpp"
 #include "WbTouchSensor.hpp"
 #include "WbTrack.hpp"
 #include "WbVacuumGripper.hpp"
@@ -836,9 +837,12 @@ void WbSimulationCluster::odeNearCallback(void *data, dGeomID o1, dGeomID o2) {
   wg1->setColliding();
   wg2->setColliding();
 
-  // a body whose physics is paused from a Supervisor must stay disabled
-  const bool b1Paused = b1 && s1->isPhysicsPausedBySupervisor();
-  const bool b2Paused = b2 && s2->isPhysicsPausedBySupervisor();
+  // a body whose physics is paused from a Supervisor must stay disabled (see WbSolid::holdPhysicsPausedBodies())
+  const bool anyPaused = WbSolid::isAnyPhysicsPausedBySupervisor();
+  const WbSolidMerger *const m1 = anyPaused && b1 ? s1->solidMerger().data() : NULL;
+  const WbSolidMerger *const m2 = anyPaused && b2 ? s2->solidMerger().data() : NULL;
+  const bool b1Paused = m1 && m1->isBodyHeldPaused();
+  const bool b2Paused = m2 && m2->isBodyHeldPaused();
 
   // if the geometry of one colliding object has changed this step, we need to enable the other body
   // (otherwise if the changed geometry is kinematic the other body will not move)

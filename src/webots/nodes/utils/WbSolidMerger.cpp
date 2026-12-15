@@ -28,12 +28,14 @@
 #include <QtCore/QVector>
 #include <cassert>
 
+int WbSolidMerger::cHoldCounter = 0;
+
 WbSolidMerger::WbSolidMerger(WbSolid *solid) :
   mSolid(solid),
   mSpace(NULL),
   mCenterOfMass(0.0, 0.0, 0.0),
   mBodyArtificiallyDisabled(false),
-  mPhysicsPausedBySupervisor(false) {
+  mHoldCounter(-1) {
   assert(mSolid);
   mBody = dBodyCreate(WbOdeContext::instance()->world());
   mOdeMass = new dMass;  // stores inertia relative the merger's CoM and its solid frame
@@ -398,8 +400,11 @@ void WbSolidMerger::setOdeAutoDisable() {
     dBodySetAutoDisableLinearThreshold(mBody, wi->physicsDisableLinearThreshold());
     dBodySetAutoDisableAngularThreshold(mBody, wi->physicsDisableAngularThreshold());
     dBodySetAutoDisableTime(mBody, t);
-  } else
-    dBodySetAutoDisableFlag(mBody, false);
+  } else {
+    dBodySetAutoDisableFlag(mBody, false);  // this also enables the body
+    if (isPausedBySupervisor())
+      dBodyDisable(mBody);
+  }
 }
 
 // Sets the merger body into placeable ODE dGeoms
@@ -438,22 +443,60 @@ void WbSolidMerger::setBodyArtificiallyDisabled(bool disabled) {
       if (odeGeomData)
         odeGeomData->setEnableForContactPoint(true);
     }
-  } else if (!mPhysicsPausedBySupervisor)
+  } else if (!isPausedBySupervisor())
     dBodyEnable(mBody);
 }
 
-void WbSolidMerger::setPhysicsPausedBySupervisor(bool paused) {
-  if (paused) {
-    mPhysicsPausedBySupervisor = true;
-    dBodyDisable(mBody);
-  } else if (mPhysicsPausedBySupervisor) {
-    mPhysicsPausedBySupervisor = false;
-    // restart at rest, discarding the forces and torques accumulated while the body was disabled
+bool WbSolidMerger::isPausedBySupervisor() const {
+  if (!WbSolid::isAnyPhysicsPausedBySupervisor())
+    return false;
+  // paused with the solid owning the body or with one of its upper solids
+  if (mSolid->isPhysicsPausedBySupervisor())
+    return true;
+  // or with a solid merged into this body
+  typedef QMap<WbSolid *, dMass *>::const_iterator MCI;
+  MCI end = mMergedSolids.constEnd();
+  for (MCI it = mMergedSolids.constBegin(); it != end; ++it)
+    if (it.key()->isPhysicsPauseRoot())
+      return true;
+  return false;
+}
+
+bool WbSolidMerger::isBodyHeldPaused() const {
+  return mHoldCounter == cHoldCounter && WbSolid::isAnyPhysicsPausedBySupervisor();
+}
+
+void WbSolidMerger::holdPausedBody(bool justPaused) {
+  mHoldCounter = cHoldCounter;
+  dBodyDisable(mBody);
+  if (justPaused)
+    detachContactsFromOtherBodies();
+  const dReal *const l = dBodyGetLinearVel(mBody);
+  if (l[0] != 0.0 || l[1] != 0.0 || l[2] != 0.0)
     dBodySetLinearVel(mBody, 0.0, 0.0, 0.0);
+  const dReal *const a = dBodyGetAngularVel(mBody);
+  if (a[0] != 0.0 || a[1] != 0.0 || a[2] != 0.0)
     dBodySetAngularVel(mBody, 0.0, 0.0, 0.0);
-    dBodySetForce(mBody, 0.0, 0.0, 0.0);
-    dBodySetTorque(mBody, 0.0, 0.0, 0.0);
-    if (!mBodyArtificiallyDisabled)
-      dBodyEnable(mBody);
+}
+
+// The contact joints created by the last collision detection are used in the next physics step: a contact joint between this
+// body and another body would wake this body up. A joint stored with the other body, which is attached to it first (see
+// WbSimulationCluster::odeNearCallback()), is attached to the static environment instead: it is emptied after the step. A joint
+// stored with this body is kept until this body is enabled again, it is detached from both bodies. The contacts with the static
+// environment are kept: they cannot wake the body up.
+void WbSolidMerger::detachContactsFromOtherBodies() {
+  QVector<dJointID> contacts;
+  const int n = dBodyGetNumJoints(mBody);
+  for (int i = 0; i < n; ++i) {
+    const dJointID joint = dBodyGetJoint(mBody, i);
+    if (dJointGetType(joint) == dJointTypeContact && dJointGetBody(joint, 0) && dJointGetBody(joint, 1))
+      contacts.append(joint);
+  }
+  foreach (const dJointID joint, contacts) {
+    const dBodyID first = dJointGetBody(joint, 0);
+    if (first == mBody)
+      dJointAttach(joint, NULL, NULL);
+    else
+      dJointAttach(joint, first, NULL);
   }
 }

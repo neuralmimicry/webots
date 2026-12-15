@@ -152,11 +152,21 @@ public:
   // pause/resume physics computation on the current solid and its descandants
   void pausePhysics(bool resumeAutomatically = false) override;
   void resumePhysics() override;
-  // pause/resume physics computation from a Supervisor: unlike pausePhysics(), the bodies stay disabled until
-  // resumePhysicsFromSupervisor() is called, and other bodies collide with them as with the static environment
+  // pause/resume physics computation from a Supervisor: unlike pausePhysics(), the bodies of this solid and of its
+  // descendants (including the bodies created later, e.g. by an import or a change of a physics field) stay disabled and at
+  // rest until resumePhysicsFromSupervisor() is called, and other bodies collide with them as with the static environment
+  enum PhysicsResumeResult { PHYSICS_NOT_PAUSED, PHYSICS_RESUMED, PHYSICS_PAUSED_BY_UPPER_SOLID };
   void pausePhysicsFromSupervisor();
-  void resumePhysicsFromSupervisor();
+  PhysicsResumeResult resumePhysicsFromSupervisor();
+  // this solid was paused by a Supervisor
+  bool isPhysicsPauseRoot() const { return mIsPhysicsPauseRoot; }
+  // this solid or one of its upper solids was paused by a Supervisor
   bool isPhysicsPausedBySupervisor() const;
+  // the body of this solid is paused (false for a kinematic solid)
+  bool isBodyPausedBySupervisor() const;
+  static bool isAnyPhysicsPausedBySupervisor() { return !cPhysicsPauseRoots.isEmpty(); }
+  // called before each physics step: keeps the paused bodies disabled and at rest, whatever happened since the last step
+  static void holdPhysicsPausedBodies();
 
   // handle artifical moves triggered by the user or a Supervisor
   void jerk(bool resetVelocities = true, bool rootJerk = true) override;
@@ -305,6 +315,11 @@ private:
 
   // list of finalized solids
   static QList<const WbSolid *> cSolids;
+  // solids paused by a Supervisor
+  static QList<WbSolid *> cPhysicsPauseRoots;
+  bool mIsPhysicsPauseRoot;
+  void holdPausedBodies(bool justPaused);
+  void clearPhysicsPauses(QList<WbSolid *> &pausedSolids);
 
   // user accessible fields
   WbSFString *mContactMaterial;
