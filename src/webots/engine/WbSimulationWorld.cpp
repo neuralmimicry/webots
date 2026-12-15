@@ -279,6 +279,23 @@ void WbSimulationWorld::restartStepTimer() {
     mTimer->start();
 }
 
+void WbSimulationWorld::slowDownFastStepTimer() {
+  // the waiting step is executed as soon as a controller request arrives (see
+  // WbControlledWorld::waitForControllersWhileRunning()): the timer only remains as a safety net
+  const int interval = qMax(1, qRound(basicTimeStep()));
+  if (WbSimulationState::instance()->isFast() && mTimer->isActive() && mTimer->interval() != interval)
+    mTimer->start(interval);
+}
+
+void WbSimulationWorld::restoreFastStepTimer() {
+  if (!WbSimulationState::instance()->isFast() || mTimer->interval() == 0)
+    return;
+  if (mTimer->isActive())
+    mTimer->start(0);
+  else
+    mTimer->setInterval(0);  // e.g. stopped while waiting for an extern controller: restartStepTimer() keeps the interval
+}
+
 void WbSimulationWorld::modeChanged() {
   WbPerformanceLog *log = WbPerformanceLog::instance();
   const double timeStep = basicTimeStep();

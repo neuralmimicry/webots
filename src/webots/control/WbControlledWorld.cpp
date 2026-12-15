@@ -25,6 +25,7 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDataStream>
 #include <QtCore/QThread>
+#include <QtCore/QTimer>
 
 #include <cassert>
 
@@ -40,6 +41,7 @@ WbControlledWorld::WbControlledWorld(WbTokenizer *tokenizer) :
   WbSimulationWorld(tokenizer),
   mFirstStep(true),
   mRetryEnabled(false),
+  mWaitingWhileRunning(false),
   mIsExecutingStep(false),
   mHasWaitingStep(false) {
   if (mWorldLoadingCanceled)
@@ -137,6 +139,8 @@ void WbControlledWorld::deleteController(WbController *controller) {
 
   if (mRetryEnabled)  // avoid waiting for a terminated controller
     step();
+  else if (mWaitingWhileRunning)  // same, but from the event loop (this may be called while a request is processed)
+    QTimer::singleShot(0, this, &WbControlledWorld::stepAfterControllerRequest);
 }
 
 void WbControlledWorld::retryStepLater() {
@@ -147,6 +151,56 @@ void WbControlledWorld::retryStepLater() {
   // call the step() function again when a WbController received some data from the libController
   foreach (WbController *const controller, mControllers)
     connect(controller, &WbController::requestReceived, this, &WbControlledWorld::step, Qt::UniqueConnection);
+}
+
+void WbControlledWorld::waitForControllersWhileRunning() {
+  // Without this, the step timer polls the controllers: in fast mode, its 0 ms interval kept a CPU core busy for as long as
+  // a controller was computing or blocked (e.g. waiting on an external gate), and in real-time mode a step whose
+  // controller answered late waited for the next tick, which rounded the wait up to a whole basic time step.
+  // Instead, the step is executed as soon as a controller request arrives. The connection is queued, so that the step
+  // runs from the event loop once the request has been processed, never from inside WbController::readRequest() (which is
+  // also called while a controller connects, before its configure answer is written).
+  // A controller started during a wait is connected at the next wait; until then, the safety timer below covers it.
+  if (!mWaitingWhileRunning) {
+    mWaitingWhileRunning = true;
+    foreach (WbController *const controller, mControllers)
+      connect(controller, &WbController::requestReceived, this, &WbControlledWorld::stepAfterControllerRequest,
+              static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::UniqueConnection));
+  }
+
+  // In fast mode, keep polling for a short while, so that a controller which answers quickly does not have to wake the
+  // simulation up, then poll only once per basic time step: the timer remains as a safety net, so that a change of the
+  // controllers which comes without any request (e.g. a controller set to "<none>") cannot stall the simulation.
+  if (WbSimulationState::instance()->isFast()) {
+    static const qint64 FAST_MODE_POLLING_DURATION = 200000;  // [ns], longer than a round trip with a quick controller
+    if (!mFastModeWaitTimer.isValid())
+      mFastModeWaitTimer.start();
+    else if (mFastModeWaitTimer.nsecsElapsed() > FAST_MODE_POLLING_DURATION)
+      slowDownFastStepTimer();
+  }
+}
+
+void WbControlledWorld::stopWaitingWhileRunning() {
+  mWaitingWhileRunning = false;
+  foreach (const WbController *const controller, mControllers)
+    disconnect(controller, &WbController::requestReceived, this, &WbControlledWorld::stepAfterControllerRequest);
+  mFastModeWaitTimer.invalidate();
+  restoreFastStepTimer();
+}
+
+void WbControlledWorld::stepAfterControllerRequest() {
+  if (!mWaitingWhileRunning)
+    return;  // the step has already been executed: by the step timer, or after a previous request
+  const WbSimulationState *const simulationState = WbSimulationState::instance();
+  if (!simulationState->isFast() && !simulationState->isRealTime()) {
+    // paused or stepped in the meantime: steps are not triggered by the step timer any more
+    stopWaitingWhileRunning();
+    return;
+  }
+  // at most one step per wait: the step that the step timer could not execute, so a real-time simulation cannot get ahead
+  // of the real time
+  if (!mIsExecutingStep)
+    step();
 }
 
 void WbControlledWorld::triggerStepFromTimer() {
@@ -234,6 +288,8 @@ void WbControlledWorld::step() {
       // wait for controllers configuration and try to call step function later
       // otherwise the simulation time is not updated when clicking on the step button the first time
       retryStepLater();
+    else
+      waitForControllersWhileRunning();
     return;
   }
 
@@ -257,6 +313,9 @@ void WbControlledWorld::step() {
   }
 
   mFirstStep = false;
+
+  if (mWaitingWhileRunning)
+    stopWaitingWhileRunning();
 
   if (mRetryEnabled) {
     mRetryEnabled = false;
