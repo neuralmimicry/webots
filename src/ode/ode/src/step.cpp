@@ -33,6 +33,12 @@
 #include "util.h"
 
 #include <new>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
 
 #define dMIN(A,B)  ((A)>(B) ? (B) : (A))
 #define dMAX(A,B)  ((B)>(A) ? (B) : (A))
@@ -53,6 +59,93 @@ struct dJointWithInfo1
     dxJoint *joint;
     dxJoint::Info1 info;
 };
+
+// ---------------------------------------------------------------------------
+// NM diagnostic (diag/ode-nan-trace): with NM_ODE_NANCHECK=1 the island stepper
+// checks every stage for non-finite values and, at the first failure, prints the
+// island and dumps the LCP problem (A, rhs, lo, hi, findex, cfm, J, lambda, the
+// joints and bodies) to $NM_ODE_DUMP_DIR (default /tmp) for offline analysis.
+namespace nmdiag {
+static int enabled() {
+  static int e = -1;
+  if (e < 0) {
+    const char *v = getenv("NM_ODE_NANCHECK");
+    e = (v && *v && *v != '0') ? 1 : 0;
+    if (e) fprintf(stderr, "ODENAN check enabled\n");
+  }
+  return e;
+}
+static int dumped = 0;
+static long stepno = 0;
+static bool finite_arr(const dReal *a, size_t n, size_t *bad) {
+  for (size_t i = 0; i < n; ++i)
+    if (!std::isfinite((double)a[i])) { if (bad) *bad = i; return false; }
+  return true;
+}
+struct Saved {
+  std::vector<double> A, rhs, lo, hi, cfm, J;
+  std::vector<int> findex;
+};
+static Saved saved;
+static void dump(const char *stage, dxBody *const *body, unsigned int nb, const dJointWithInfo1 *ji, unsigned int nj,
+                 unsigned int m, unsigned int nub, const dReal *lambda, const dReal *invI) {
+  if (dumped++ > 0) return;
+  fprintf(stderr, "ODENAN first failure at island step %ld, stage %s: nb %u nj %u m %u nub %u\n", stepno, stage, nb, nj, m, nub);
+  for (unsigned int i = 0; i < nb; ++i) {
+    const dxBody *b = body[i];
+    fprintf(stderr, "ODENAN body %u mass %.6g I [%.4g %.4g %.4g] pos [%.6g %.6g %.6g] lvel [%.4g %.4g %.4g] avel [%.4g %.4g %.4g]\n", i,
+            (double)b->mass.mass, (double)b->mass.I[0], (double)b->mass.I[5], (double)b->mass.I[10], (double)b->posr.pos[0],
+            (double)b->posr.pos[1], (double)b->posr.pos[2], (double)b->lvel[0], (double)b->lvel[1], (double)b->lvel[2],
+            (double)b->avel[0], (double)b->avel[1], (double)b->avel[2]);
+  }
+  unsigned ofs = 0;
+  for (unsigned int j = 0; j < nj; ++j) {
+    const dxJoint *jt = ji[j].joint;
+    int b0 = jt->node[0].body ? jt->node[0].body->tag : -1;
+    int b1 = jt->node[1].body ? jt->node[1].body->tag : -1;
+    fprintf(stderr, "ODENAN joint %u type %d rows %u..%u (m %d nub %d) bodies %d %d\n", j, (int)jt->type(), ofs,
+            ofs + ji[j].info.m - 1, (int)ji[j].info.m, (int)ji[j].info.nub, b0, b1);
+    ofs += ji[j].info.m;
+  }
+  if (lambda) {
+    for (unsigned int i = 0; i < m; ++i)
+      if (!std::isfinite((double)lambda[i]) || std::fabs((double)lambda[i]) > 1e3)
+        fprintf(stderr, "ODENAN lambda[%u] = %g\n", i, (double)lambda[i]);
+  }
+  const char *dir = getenv("NM_ODE_DUMP_DIR");
+  char path[512];
+  snprintf(path, sizeof(path), "%s/odenan_%ld.bin", dir && *dir ? dir : "/tmp", stepno);
+  FILE *f = fopen(path, "wb");
+  if (!f) { fprintf(stderr, "ODENAN cannot write %s\n", path); return; }
+  int hdr[5] = {(int)m, (int)nub, (int)nb, (int)nj, (int)dPAD(m)};
+  fwrite(hdr, sizeof(int), 5, f);
+  fwrite(saved.A.data(), sizeof(double), saved.A.size(), f);
+  fwrite(saved.rhs.data(), sizeof(double), m, f);
+  fwrite(saved.lo.data(), sizeof(double), m, f);
+  fwrite(saved.hi.data(), sizeof(double), m, f);
+  fwrite(saved.cfm.data(), sizeof(double), m, f);
+  fwrite(saved.findex.data(), sizeof(int), m, f);
+  fwrite(saved.J.data(), sizeof(double), saved.J.size(), f);
+  std::vector<double> lam(m, NAN);
+  if (lambda) for (unsigned int i = 0; i < m; ++i) lam[i] = (double)lambda[i];
+  fwrite(lam.data(), sizeof(double), m, f);
+  for (unsigned int j = 0; j < nj; ++j) {
+    const dxJoint *jt = ji[j].joint;
+    int rec[5] = {(int)jt->type(), (int)ji[j].info.m, (int)ji[j].info.nub, jt->node[0].body ? jt->node[0].body->tag : -1,
+                  jt->node[1].body ? jt->node[1].body->tag : -1};
+    fwrite(rec, sizeof(int), 5, f);
+  }
+  for (unsigned int i = 0; i < nb; ++i) {
+    double rec[14];
+    rec[0] = (double)body[i]->mass.mass;
+    for (int k = 0; k < 12; ++k) rec[1 + k] = invI ? (double)invI[12 * i + k] : NAN;
+    rec[13] = (double)body[i]->invMass;
+    fwrite(rec, sizeof(double), 14, f);
+  }
+  fclose(f);
+  fprintf(stderr, "ODENAN dumped %s\n", path);
+}
+}  // namespace nmdiag
 
 //****************************************************************************
 // special matrix multipliers
@@ -191,6 +284,8 @@ static void dInternalStepIsland_x2 (dxWorldProcessMemArena *memarena,
   IFTIMING(dTimerStart("preprocessing"));
 
   const dReal stepsizeRecip = dRecip(stepsize);
+  const int nmcheck = nmdiag::enabled();
+  if (nmcheck) ++nmdiag::stepno;
 
   {
     // number all bodies in the body list - set their tag values
@@ -522,6 +617,28 @@ static void dInternalStepIsland_x2 (dxWorldProcessMemArena *memarena,
         }
       }
 
+      if (nmcheck && !nmdiag::dumped) {
+        size_t bad = 0;
+        const char *stage = NULL;
+        if (!nmdiag::finite_arr(J, 2*8*(size_t)m, &bad)) stage = "J";
+        else if (!nmdiag::finite_arr(c, m, &bad)) stage = "c";
+        else if (!nmdiag::finite_arr(cfm, m, &bad)) stage = "cfm";
+        else if (!nmdiag::finite_arr(invI, 12*(size_t)nb, &bad)) stage = "invI";
+        else {
+          for (unsigned int i = 0; i < nb && !stage; ++i) {
+            if (!nmdiag::finite_arr(body[i]->facc, 3, NULL) || !nmdiag::finite_arr(body[i]->tacc, 3, NULL)) { stage = "force"; bad = i; }
+            else if (!nmdiag::finite_arr(body[i]->lvel, 3, NULL) || !nmdiag::finite_arr(body[i]->avel, 3, NULL)) { stage = "vel_in"; bad = i; }
+          }
+        }
+        if (stage) {
+          fprintf(stderr, "ODENAN non-finite %s at index %zu\n", stage, bad);
+          nmdiag::saved.A.assign(1, 0.0);
+          nmdiag::saved.rhs.assign(m, 0.0); nmdiag::saved.lo.assign(m, 0.0); nmdiag::saved.hi.assign(m, 0.0);
+          nmdiag::saved.cfm.assign(m, 0.0); nmdiag::saved.findex.assign(m, -1); nmdiag::saved.J.assign(J, J + 2*8*(size_t)m);
+          nmdiag::dump(stage, body, nb, jointiinfos, nj, m, nub, NULL, invI);
+        }
+      }
+
       {
         IFTIMING(dTimerNow ("compute A"));
         {
@@ -651,6 +768,10 @@ static void dInternalStepIsland_x2 (dxWorldProcessMemArena *memarena,
           for (unsigned int i=0; i<m; Arow += mskip, ++i) {
             Arow[i] += cfm[i] * stepsizeRecip;
           }
+          if (nmcheck && !nmdiag::dumped) {
+            nmdiag::saved.cfm.assign(cfm, cfm + m);
+            nmdiag::saved.J.assign(J, J + 2*8*(size_t)m);
+          }
         }
        }
 
@@ -711,7 +832,30 @@ static void dInternalStepIsland_x2 (dxWorldProcessMemArena *memarena,
 
       // solve the LCP problem and get lambda.
       // this will destroy A but that's OK
+      if (nmcheck && !nmdiag::dumped) {
+        const size_t mskip = dPAD(m);
+        nmdiag::saved.A.assign(A, A + (size_t)m*mskip);
+        nmdiag::saved.rhs.assign(rhs, rhs + m);
+        nmdiag::saved.lo.assign(lo, lo + m);
+        nmdiag::saved.hi.assign(hi, hi + m);
+        nmdiag::saved.findex.assign(findex, findex + m);
+        size_t bad = 0;
+        if (!nmdiag::finite_arr(A, (size_t)m*mskip, &bad)) {
+          fprintf(stderr, "ODENAN non-finite A at %zu (row %zu col %zu)\n", bad, bad / mskip, bad % mskip);
+          nmdiag::dump("A", body, nb, jointiinfos, nj, m, nub, NULL, invI);
+        } else if (!nmdiag::finite_arr(rhs, m, &bad)) {
+          fprintf(stderr, "ODENAN non-finite rhs at %zu\n", bad);
+          nmdiag::dump("rhs", body, nb, jointiinfos, nj, m, nub, NULL, invI);
+        }
+      }
       dSolveLCP (memarena, m, A, lambda, rhs, NULL, nub, lo, hi, findex);
+      if (nmcheck && !nmdiag::dumped) {
+        size_t bad = 0;
+        if (!nmdiag::finite_arr(lambda, m, &bad)) {
+          fprintf(stderr, "ODENAN non-finite lambda at row %zu\n", bad);
+          nmdiag::dump("lambda", body, nb, jointiinfos, nj, m, nub, lambda, invI);
+        }
+      }
 
     } END_STATE_SAVE(memarena, lcpstate);
 
@@ -805,9 +949,25 @@ static void dInternalStepIsland_x2 (dxWorldProcessMemArena *memarena,
     // (over the given timestep)
     IFTIMING(dTimerNow ("update position"));
     dxBody *const *const bodyend = body + nb;
+    if (nmcheck && !nmdiag::dumped) {
+      for (unsigned int i = 0; i < nb; ++i)
+        if (!nmdiag::finite_arr(body[i]->lvel, 3, NULL) || !nmdiag::finite_arr(body[i]->avel, 3, NULL)) {
+          fprintf(stderr, "ODENAN non-finite velocity after update, body %u\n", i);
+          nmdiag::dump("vel_out", body, nb, jointiinfos, nj, m, nub, NULL, invI);
+          break;
+        }
+    }
     for (dxBody *const *bodycurr = body; bodycurr != bodyend; ++bodycurr) {
       dxBody *b = *bodycurr;
       dxStepBody (b,stepsize);
+    }
+    if (nmcheck && !nmdiag::dumped) {
+      for (unsigned int i = 0; i < nb; ++i)
+        if (!nmdiag::finite_arr(body[i]->posr.pos, 3, NULL) || !nmdiag::finite_arr(body[i]->q, 4, NULL)) {
+          fprintf(stderr, "ODENAN non-finite pose after step, body %u\n", i);
+          nmdiag::dump("pose", body, nb, jointiinfos, nj, m, nub, NULL, invI);
+          break;
+        }
     }
   }
 
