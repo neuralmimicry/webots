@@ -166,6 +166,8 @@ namespace webots {
 
     void setVelocity(const double velocity[6]);
     void resetPhysics();
+    void pausePhysics();
+    void resumePhysics();
     void restartController();
 
     void moveViewpoint() const;

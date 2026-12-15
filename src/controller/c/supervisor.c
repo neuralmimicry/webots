@@ -553,6 +553,8 @@ static WbNodeRef contact_points_node_ref = NULL;
 static bool contact_points_include_descendants = false;
 static WbNodeRef static_balance_node_ref = NULL;
 static WbNodeRef reset_physics_node_ref = NULL;
+static WbNodeRef pause_physics_node_ref = NULL;
+static WbNodeRef resume_physics_node_ref = NULL;
 static WbNodeRef restart_controller_node_ref = NULL;
 static bool node_visible = true;
 static WbNodeRef move_viewpoint_node_ref = NULL;
@@ -904,6 +906,14 @@ static void supervisor_write_request(WbDevice *d, WbRequest *r) {
   if (reset_physics_node_ref) {
     request_write_uchar(r, C_SUPERVISOR_NODE_RESET_PHYSICS);
     request_write_uint32(r, reset_physics_node_ref->id);
+  }
+  if (pause_physics_node_ref) {
+    request_write_uchar(r, C_SUPERVISOR_NODE_PAUSE_PHYSICS);
+    request_write_uint32(r, pause_physics_node_ref->id);
+  }
+  if (resume_physics_node_ref) {
+    request_write_uchar(r, C_SUPERVISOR_NODE_RESUME_PHYSICS);
+    request_write_uint32(r, resume_physics_node_ref->id);
   }
   if (restart_controller_node_ref) {
     request_write_uchar(r, C_SUPERVISOR_NODE_RESTART_CONTROLLER);
@@ -2737,6 +2747,40 @@ void wb_supervisor_node_reset_physics(WbNodeRef node) {
   reset_physics_node_ref = node;
   wb_robot_flush_unlocked(__FUNCTION__);
   reset_physics_node_ref = NULL;
+  robot_mutex_unlock();
+}
+
+void wb_supervisor_node_pause_physics(WbNodeRef node) {
+  if (!robot_check_supervisor(__FUNCTION__))
+    return;
+
+  if (!is_node_ref_valid(node)) {
+    if (!robot_is_quitting())
+      fprintf(stderr, "Error: %s() called with a NULL or invalid 'node' argument.\n", __FUNCTION__);
+    return;
+  }
+
+  robot_mutex_lock();
+  pause_physics_node_ref = node;
+  wb_robot_flush_unlocked(__FUNCTION__);
+  pause_physics_node_ref = NULL;
+  robot_mutex_unlock();
+}
+
+void wb_supervisor_node_resume_physics(WbNodeRef node) {
+  if (!robot_check_supervisor(__FUNCTION__))
+    return;
+
+  if (!is_node_ref_valid(node)) {
+    if (!robot_is_quitting())
+      fprintf(stderr, "Error: %s() called with a NULL or invalid 'node' argument.\n", __FUNCTION__);
+    return;
+  }
+
+  robot_mutex_lock();
+  resume_physics_node_ref = node;
+  wb_robot_flush_unlocked(__FUNCTION__);
+  resume_physics_node_ref = NULL;
   robot_mutex_unlock();
 }
 

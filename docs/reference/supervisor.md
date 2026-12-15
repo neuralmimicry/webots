@@ -1412,6 +1412,112 @@ To stop the inertia of all available solids please refer to [this section](#wb_s
 
 ---
 
+#### `wb_supervisor_node_pause_physics`
+#### `wb_supervisor_node_resume_physics`
+
+%tab-component "language"
+
+%tab "C"
+
+```c
+#include <webots/supervisor.h>
+
+void wb_supervisor_node_pause_physics(WbNodeRef node);
+void wb_supervisor_node_resume_physics(WbNodeRef node);
+```
+
+%tab-end
+
+%tab "C++"
+
+```cpp
+#include <webots/Node.hpp>
+
+namespace webots {
+  class Node {
+    void pausePhysics();
+    void resumePhysics();
+    // ...
+  }
+}
+```
+
+%tab-end
+
+%tab "Python"
+
+```python
+from controller import Node
+
+class Node:
+    def pausePhysics(self):
+    def resumePhysics(self):
+    # ...
+```
+
+%tab-end
+
+%tab "Java"
+
+```java
+import com.cyberbotics.webots.controller.Node;
+
+public class Node {
+  public void pausePhysics();
+  public void resumePhysics();
+  // ...
+}
+```
+
+%tab-end
+
+%tab "MATLAB"
+
+```MATLAB
+wb_supervisor_node_pause_physics(node)
+wb_supervisor_node_resume_physics(node)
+```
+
+%tab-end
+
+%end
+
+##### Description
+
+*freezes and unfreezes the physics of the given solid*
+
+The `wb_supervisor_node_pause_physics` function freezes the physics of the given [Solid](solid.md) node and of all its descendant solids: their bodies are disabled in the physics engine and held at rest until the `wb_supervisor_node_resume_physics` function is called on the same node or on one of its upper solids.
+The pause also holds for the bodies that appear or change while it lasts: a solid imported into a paused solid starts paused, a body rebuilt because a `physics` field changed stays paused, and a change of the auto-disable parameters of the [WorldInfo](worldinfo.md) node does not wake a paused body up.
+If the paused solid is regenerated with a PROTO node, e.g. because a field used by the template of that PROTO changed, the new solid is not paused: pause it again.
+A paused body costs no physics computation and does not move, except when the supervisor moves it, e.g. by changing its `translation` or `rotation` field.
+Its velocity is 0: the `wb_supervisor_node_get_velocity` function returns 0, the world is saved with zero velocities, and a velocity set with the `wb_supervisor_node_set_velocity` function while the body is paused is discarded.
+Other bodies collide with it as with the static environment: they do not push it and do not wake it up.
+Forces and torques added to a paused solid, e.g. with the `wb_supervisor_node_add_force` function, are discarded.
+Collision detection, sensors and the controller of a paused robot keep running, and its motors keep their target positions and velocities.
+This is useful to park objects or robots that are not used for a while, e.g. idle copies of a robot, at no physics cost.
+
+Which bodies are paused depends on the given solid:
+
+- A solid with a [Physics](physics.md) node and without a joint to its upper solid, e.g. a robot, has a body of its own: its body and the bodies of all its descendant solids are paused, including the solids linked to it by joints.
+- A solid without [Physics](physics.md) node is kinematic and has no body: only the bodies of its descendant solids are paused.
+- A solid with a [Physics](physics.md) node nested without a joint in a dynamic solid shares the body of that upper solid, and a solid linked by a joint to a dynamic upper solid moves with the body of that upper solid.
+Such a solid cannot be paused on its own, because the physics engine would move it with the upper body: the function prints a warning and does nothing, unless that upper body is already paused.
+Pause the upper solid instead, e.g. the whole robot.
+
+A joint between a paused body and a body that is not paused, e.g. through a [SolidReference](solidreference.md) node, lets the physics engine move the paused body with the other one, so the pause does not hold for such a mechanism.
+
+The `wb_supervisor_node_resume_physics` function resumes the physics of the given node and of all its descendant solids, including the descendants that were paused separately.
+The bodies restart at rest: their linear and angular velocities are reset to 0, as with the `wb_supervisor_node_reset_physics` function.
+To restart a body with some velocity, call the `wb_supervisor_node_set_velocity` function after the `wb_supervisor_node_resume_physics` function.
+Calling it on a solid that is not paused does nothing.
+If an upper solid of the given solid is paused, the given solid stays paused and a warning is printed.
+
+These functions can exclusively be used with a [Solid](solid.md) node.
+A paused physics is resumed when the simulation is reset.
+
+
+---
+
 #### `wb_supervisor_node_set_joint_position`
 
 %tab-component "language"

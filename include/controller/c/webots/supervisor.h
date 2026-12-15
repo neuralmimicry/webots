@@ -125,6 +125,8 @@ bool wb_supervisor_node_get_static_balance(WbNodeRef node);
 const double *wb_supervisor_node_get_velocity(WbNodeRef node);
 void wb_supervisor_node_set_velocity(WbNodeRef node, const double velocity[6]);
 void wb_supervisor_node_reset_physics(WbNodeRef node);
+void wb_supervisor_node_pause_physics(WbNodeRef node);
+void wb_supervisor_node_resume_physics(WbNodeRef node);
 void wb_supervisor_node_restart_controller(WbNodeRef node);
 const char *wb_supervisor_node_export_string(WbNodeRef node);
 

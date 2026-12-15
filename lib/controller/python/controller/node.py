@@ -202,6 +202,12 @@ class Node:
     def resetPhysics(self):
         wb.wb_supervisor_node_reset_physics(self._ref)
 
+    def pausePhysics(self):
+        wb.wb_supervisor_node_pause_physics(self._ref)
+
+    def resumePhysics(self):
+        wb.wb_supervisor_node_resume_physics(self._ref)
+
     def setJointPosition(self, position: float, index: int = 1):
         wb.wb_supervisor_node_set_joint_position(self._ref, ctypes.c_double(position), index)
 

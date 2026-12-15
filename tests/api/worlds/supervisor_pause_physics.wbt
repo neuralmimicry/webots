@@ -1,0 +1,130 @@
+#VRML_SIM R2027a utf8
+
+EXTERNPROTO "webots://tests/default/protos/TestSuiteEmitter.proto"
+EXTERNPROTO "webots://tests/default/protos/TestSuiteSupervisor.proto"
+
+WorldInfo {
+  basicTimeStep 16
+}
+Viewpoint {
+  orientation -0.2 0.1 0.97 2.4
+  position 3 -3 2
+}
+Background {
+  skyColor [
+    0.4 0.7 1
+  ]
+}
+DirectionalLight {
+  direction 0.5 0.5 -1
+}
+Solid {
+  children [
+    DEF FLOOR Shape {
+      geometry Plane {
+        size 10 10
+      }
+    }
+  ]
+  name "floor"
+  boundingObject USE FLOOR
+}
+DEF PAUSED_BOX Solid {
+  translation 0 0 1
+  children [
+    DEF BOX_SHAPE Shape {
+      geometry Box {
+        size 0.4 0.4 0.2
+      }
+    }
+  ]
+  name "paused box"
+  boundingObject USE BOX_SHAPE
+  physics Physics {
+    density -1
+    mass 2
+  }
+}
+DEF FREE_BALL Solid {
+  translation 1 0 1
+  children [
+    DEF BALL_SHAPE Shape {
+      geometry Sphere {
+        radius 0.1
+      }
+    }
+  ]
+  name "free ball"
+  boundingObject USE BALL_SHAPE
+  physics Physics {
+    density -1
+    mass 0.5
+  }
+}
+DEF TOP_BALL Solid {
+  translation 0 0 1.6
+  children [
+    USE BALL_SHAPE
+  ]
+  name "top ball"
+  boundingObject USE BALL_SHAPE
+  physics Physics {
+    density -1
+    mass 0.5
+  }
+}
+DEF SPINNER Robot {
+  translation -1 0 0.05
+  children [
+    DEF BODY Shape {
+      geometry Box {
+        size 0.1 0.1 0.1
+      }
+    }
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 1 0 0
+        anchor 0.07 0 0
+      }
+      device [
+        RotationalMotor {
+          name "wheel1"
+          acceleration 10
+          maxVelocity 100
+        }
+      ]
+      endPoint DEF WHEEL Solid {
+        translation 0.1 0 0
+        children [
+          DEF WHEEL_SHAPE Shape {
+            geometry Box {
+              size 0.02 0.05 0.05
+            }
+          }
+        ]
+        boundingObject USE WHEEL_SHAPE
+        physics Physics {
+          density -1
+          mass 0.1
+        }
+      }
+    }
+  ]
+  name "spinner"
+  boundingObject USE BODY
+  physics Physics {
+    density -1
+    mass 1
+  }
+  controller "motor_spinner"
+}
+Robot {
+  children [
+    TestSuiteEmitter {
+    }
+  ]
+  controller "supervisor_pause_physics"
+  supervisor TRUE
+}
+TestSuiteSupervisor {
+}

@@ -200,6 +200,14 @@ void Node::resetPhysics() {
   wb_supervisor_node_reset_physics(nodeRef);
 }
 
+void Node::pausePhysics() {
+  wb_supervisor_node_pause_physics(nodeRef);
+}
+
+void Node::resumePhysics() {
+  wb_supervisor_node_resume_physics(nodeRef);
+}
+
 void Node::restartController() {
   wb_supervisor_node_restart_controller(nodeRef);
 }

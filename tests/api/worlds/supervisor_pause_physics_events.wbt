@@ -1,0 +1,178 @@
+#VRML_SIM R2027a utf8
+
+EXTERNPROTO "webots://tests/default/protos/TestSuiteEmitter.proto"
+EXTERNPROTO "webots://tests/default/protos/TestSuiteSupervisor.proto"
+
+DEF WORLD_INFO WorldInfo {
+  basicTimeStep 16
+  physicsDisableTime 1
+}
+Viewpoint {
+  orientation -0.2 0.1 0.97 2.4
+  position 4 -5 3
+}
+Background {
+  skyColor [
+    0.4 0.7 1
+  ]
+}
+DirectionalLight {
+  direction 0.5 0.5 -1
+}
+DEF IMPORT_ROBOT Robot {
+  translation 0 0 1
+  children [
+    DEF BODY Shape {
+      geometry Box {
+        size 0.2 0.2 0.2
+      }
+    }
+  ]
+  name "import robot"
+  boundingObject USE BODY
+  physics Physics {
+    density -1
+    mass 1
+  }
+  controller "<none>"
+}
+DEF PHYSICS_ROBOT Robot {
+  translation 1 0 1
+  children [
+    USE BODY
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 1 0
+        anchor 0.15 0 0
+      }
+      endPoint DEF PHYSICS_ARM Solid {
+        translation 0.3 0 0
+        children [
+          DEF ARM Shape {
+            geometry Box {
+              size 0.3 0.05 0.05
+            }
+          }
+        ]
+        name "physics arm"
+        boundingObject USE ARM
+        physics Physics {
+          density -1
+          mass 0.5
+        }
+      }
+    }
+  ]
+  name "physics robot"
+  boundingObject USE BODY
+  physics Physics {
+    density -1
+    mass 1
+  }
+  controller "<none>"
+}
+DEF DISABLE_ROBOT Robot {
+  translation 2 0 1
+  children [
+    USE BODY
+    HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 1 0
+        anchor 0.15 0 0
+      }
+      endPoint DEF DISABLE_ARM Solid {
+        translation 0.3 0 0
+        children [
+          USE ARM
+        ]
+        name "disable arm"
+        boundingObject USE ARM
+        physics Physics {
+          density -1
+          mass 0.5
+        }
+      }
+    }
+  ]
+  name "disable robot"
+  boundingObject USE BODY
+  physics Physics {
+    density -1
+    mass 1
+  }
+  controller "<none>"
+}
+DEF MOVING_BALL Solid {
+  translation 3 0 50
+  children [
+    DEF BALL Shape {
+      geometry Sphere {
+        radius 0.1
+      }
+    }
+  ]
+  name "moving ball"
+  boundingObject USE BALL
+  physics Physics {
+    density -1
+    mass 0.5
+  }
+}
+DEF FALLING_BALL Solid {
+  translation 4 0 100
+  children [
+    USE BALL
+  ]
+  name "falling ball"
+  boundingObject USE BALL
+  physics Physics {
+    density -1
+    mass 0.5
+  }
+}
+Solid {
+  translation 6 0 0
+  children [
+    DEF TABLE Shape {
+      geometry Box {
+        size 1 1 0.1
+      }
+    }
+  ]
+  name "table"
+  boundingObject USE TABLE
+}
+DEF CONTACT_BASE Solid {
+  translation 6 0 0.149
+  children [
+    USE BODY
+  ]
+  name "contact base"
+  boundingObject USE BODY
+  physics Physics {
+    density -1
+    mass 1
+  }
+}
+DEF CONTACT_TOP Solid {
+  translation 6 0 0.348
+  children [
+    USE BODY
+  ]
+  name "contact top"
+  boundingObject USE BODY
+  physics Physics {
+    density -1
+    mass 1
+  }
+}
+Robot {
+  children [
+    TestSuiteEmitter {
+    }
+  ]
+  controller "supervisor_pause_physics_events"
+  supervisor TRUE
+}
+TestSuiteSupervisor {
+}

@@ -83,6 +83,7 @@ const double WbSolid::MASS_ZERO_THRESHOLD = 1e-10;
 const double REFERENCE_DENSITY = 1000.0;
 
 QList<const WbSolid *> WbSolid::cSolids;
+QList<WbSolid *> WbSolid::cPhysicsPauseRoots;
 
 void WbSolid::init() {
   // ODE stuff
@@ -108,6 +109,7 @@ void WbSolid::init() {
   mIsKinematic = false;
   mUpdatedInStep = false;
   mResetPhysicsInStep = false;
+  mIsPhysicsPauseRoot = false;
   mKinematicWarningPrinted = false;
   mHasDynamicSolidDescendant = false;
   mNameClashResolved = false;
@@ -192,6 +194,8 @@ WbSolid::~WbSolid() {
   mHiddenKinematicParametersMap.clear();
 
   cSolids.removeAll(this);
+  if (mIsPhysicsPauseRoot)
+    cPhysicsPauseRoots.removeAll(this);
 
   // Cleanup WREN
   if (areWrenObjectsInitialized()) {
@@ -2137,6 +2141,9 @@ void WbSolid::reset(const QString &id) {
     setTranslation(translationFromFile(id));
     setRotation(rotationFromFile(id));
   }
+  // the physics paused from a Supervisor is not part of the initial state
+  if (id == "__init__")
+    resumePhysicsFromSupervisor();
   resetSingleSolidPhysics();
   resetContactPointsAndSupportPolygon();
   resetContactPoints();
@@ -2341,6 +2348,87 @@ void WbSolid::resumePhysics() {
 
   foreach (WbSolid *const solid, mSolidChildren)
     solid->resumePhysics();
+}
+
+void WbSolid::pausePhysicsFromSupervisor() {
+  if (mIsPhysicsPauseRoot)
+    return;
+  mIsPhysicsPauseRoot = true;
+  cPhysicsPauseRoots.append(this);
+  holdPausedBodies(true);
+}
+
+WbSolid::PhysicsResumeResult WbSolid::resumePhysicsFromSupervisor() {
+  if (cPhysicsPauseRoots.isEmpty())
+    return PHYSICS_NOT_PAUSED;
+
+  // the pauses of this solid and of its descendants are cleared
+  QList<WbSolid *> pausedSolids;
+  clearPhysicsPauses(pausedSolids);
+  if (pausedSolids.isEmpty())
+    return PHYSICS_NOT_PAUSED;
+
+  // the solids that are not paused any more restart at rest: like resumePhysics(), this also resets the current velocity of
+  // the motors, but not their targets
+  bool resumed = false;
+  foreach (WbSolid *const solid, pausedSolids) {
+    if (solid->isPhysicsPausedBySupervisor())
+      continue;  // still paused with an upper solid
+    resumed = true;
+    solid->resetSingleSolidPhysics();
+  }
+  return resumed ? PHYSICS_RESUMED : PHYSICS_PAUSED_BY_UPPER_SOLID;
+}
+
+// collects the solids of this subtree whose physics is paused, and clears the pauses of this subtree
+void WbSolid::clearPhysicsPauses(QList<WbSolid *> &pausedSolids) {
+  if (isPhysicsPausedBySupervisor())
+    pausedSolids.append(this);
+
+  foreach (WbSolid *const solid, mSolidChildren)
+    solid->clearPhysicsPauses(pausedSolids);
+
+  if (mIsPhysicsPauseRoot) {
+    mIsPhysicsPauseRoot = false;
+    cPhysicsPauseRoots.removeAll(this);
+  }
+}
+
+bool WbSolid::isPhysicsPausedBySupervisor() const {
+  if (cPhysicsPauseRoots.isEmpty())
+    return false;
+  for (const WbSolid *solid = this; solid; solid = solid->upperSolid())
+    if (solid->mIsPhysicsPauseRoot)
+      return true;
+  return false;
+}
+
+bool WbSolid::isBodyPausedBySupervisor() const {
+  return mSolidMerger && mSolidMerger->isPausedBySupervisor();
+}
+
+void WbSolid::holdPhysicsPausedBodies() {
+  WbSolidMerger::startHoldingPausedBodies();
+  // Warning: do not use foreach here => Qt foreach loop are very inefficient here
+  for (int i = 0; i < cPhysicsPauseRoots.size(); ++i)
+    cPhysicsPauseRoots.at(i)->holdPausedBodies(false);
+}
+
+// keeps the bodies of this subtree disabled and at rest, including bodies created since the pause and bodies that ODE or
+// Webots enabled meanwhile (e.g. when a joint to a new body is created, or when the auto-disable parameters change)
+void WbSolid::holdPausedBodies(bool justPaused) {
+  if (mSolidMerger)
+    mSolidMerger->holdPausedBody(justPaused);
+  if (mSolidMerger && mLinearVelocity && mAngularVelocity) {
+    // the velocity fields of a paused solid are 0, e.g. when the world is saved
+    if (justPaused || !mIsLinearVelocityNull)
+      mLinearVelocity->setValue(0.0, 0.0, 0.0);
+    if (justPaused || !mIsAngularVelocityNull)
+      mAngularVelocity->setValue(0.0, 0.0, 0.0);
+  }
+
+  for (int i = 0; i < mSolidChildren.size(); ++i)
+    mSolidChildren.at(i)->holdPausedBodies(justPaused);
 }
 
 ///////////////////////////////

@@ -217,6 +217,11 @@ void WbSimulationWorld::step() {
     mPhysicsPlugin->step();
 
   WbRadio::runPlugin(timeStep);
+
+  // bodies paused by a Supervisor stay disabled and at rest, also if they were created or enabled since the last step
+  if (WbSolid::isAnyPhysicsPausedBySupervisor())
+    WbSolid::holdPhysicsPausedBodies();
+
   if (log) {
     log->stopMeasure(WbPerformanceLog::PRE_PHYSICS_STEP);
     log->startMeasure(WbPerformanceLog::PHYSICS_STEP);
