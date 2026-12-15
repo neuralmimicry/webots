@@ -162,8 +162,15 @@ void WbPose::createWrenObjects() {
 }
 
 void WbPose::setMatrixNeedUpdate() {
+  // If the matrix of this node is already flagged, so are the matrices of all the nodes below it: a matrix is only
+  // recomputed (and unflagged) after the matrices of all its upper poses (see WbAbstractPose::updateMatrix()), and new
+  // nodes start flagged. Walking the subtree again would only repeat work: in the post-physics step, every solid of a
+  // chain of N nested solids flags its whole subtree, i.e. O(N^2) node visits per step.
+  // The flags of this node are set anyway, because its VRML matrix depends on its own fields only.
+  const bool descendantsFlagged = mMatrixNeedUpdate;
   WbAbstractPose::setMatrixNeedUpdateFlag();
-  WbGroup::setMatrixNeedUpdate();
+  if (!descendantsFlagged)
+    WbGroup::setMatrixNeedUpdate();
 }
 
 // WREN Material Methods
