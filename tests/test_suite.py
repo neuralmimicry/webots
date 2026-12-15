@@ -33,7 +33,7 @@ import socket
 import contextlib
 
 from command import Command
-from cache.cache_environment import update_cache_urls
+from cache.cache_environment import start_assets_server, stop_assets_server, update_cache_urls
 
 is_ubuntu_22_04 = False
 if sys.platform == 'linux':
@@ -386,6 +386,7 @@ if retries == 10:
 for groupName in testGroups:
     if groupName == 'cache':
         update_cache_urls()  # setup new environment
+        assetsServer = start_assets_server()  # serves the assets that the tests download at run time
 
     testFailed = False
 
@@ -419,6 +420,7 @@ for groupName in testGroups:
     # undo changes (to avoid generating useless diffs)
     if groupName == 'cache':
         update_cache_urls(True)
+        stop_assets_server(assetsServer)
 
 if len(systemFailures) > 0:
     appendToOutputFile('\nSystem Failures:\n')

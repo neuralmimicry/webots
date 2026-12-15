@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <webots/camera.h>
 #include <webots/distance_sensor.h>
 #include <webots/robot.h>
@@ -13,6 +14,16 @@
 
 static WbDeviceTag cameras[NB_TEXTURES];
 static WbDeviceTag distance_sensors[NB_MESHES];
+
+// URL of an asset that no world uses, so that Webots downloads it while the simulation runs.
+// The test suite serves these assets from a local HTTP server (see tests/cache/cache_environment.py): some CI runners
+// cannot connect to cyberbotics.com, which made the test fail.
+static void asset_url(char *url, size_t size, const char *file_name) {
+  const char *base_url = getenv("WEBOTS_TEST_SUITE_ASSETS_URL");
+  if (!base_url || !base_url[0])
+    base_url = "https://cyberbotics.com/test_suite_assets";
+  snprintf(url, size, "%s/%s", base_url, file_name);
+}
 
 void test_camera_color(int test_number, const int expected_color[3]) {
   int r, g, b;
@@ -91,8 +102,10 @@ int main(int argc, char **argv) {
 
   wb_robot_step(TIME_STEP);
 
+  char url[256];
+  asset_url(url, sizeof(url), "blue_texture.jpg");
   for (int i = 0; i < NB_TEXTURES; ++i)
-    wb_supervisor_field_set_mf_string(texture_fields[i], 0, "https://cyberbotics.com/test_suite_assets/blue_texture.jpg");
+    wb_supervisor_field_set_mf_string(texture_fields[i], 0, url);
 
   wb_robot_step(TIME_STEP);
 
@@ -104,8 +117,9 @@ int main(int argc, char **argv) {
 
   wb_robot_step(TIME_STEP);
 
+  asset_url(url, sizeof(url), "cube_0.2m.obj");
   for (int i = 0; i < NB_MESHES; ++i)
-    wb_supervisor_field_set_mf_string(mesh_fields[i], 0, "https://cyberbotics.com/test_suite_assets/cube_0.2m.obj");
+    wb_supervisor_field_set_mf_string(mesh_fields[i], 0, url);
 
   wb_robot_step(TIME_STEP);
 
