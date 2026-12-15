@@ -14,10 +14,13 @@
 
 """Sets the environment so that the cache tests can be performed in any condition"""
 
+import functools
 import os
 import subprocess
 import sys
+import threading
 import urllib.request
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 if 'WEBOTS_HOME' in os.environ:
@@ -58,6 +61,36 @@ except urllib.error.HTTPError:
     BRANCH = subprocess.run(["git", "merge-base", "HEAD", f'{remote}/develop', f'{remote}/master'],
                             capture_output=True, text=True, check=True).stdout.strip()
     print(f'Using commit {BRANCH}')
+
+
+ASSETS_URL_VARIABLE = 'WEBOTS_TEST_SUITE_ASSETS_URL'
+
+
+class _QuietRequestHandler(SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+
+def start_assets_server():
+    """Serve the assets that the cache tests download at run time from a local HTTP server.
+
+    The cache_checker controller sets texture and mesh URLs to assets that no world uses, so that Webots downloads them while
+    the simulation runs. They used to be downloaded from cyberbotics.com, which some CI runners cannot connect to: Webots
+    gives up after 60 seconds and the test fails. They are now served from tests/cache/test_suite_assets, and the URL of the
+    server is passed to Webots and its controllers in the WEBOTS_TEST_SUITE_ASSETS_URL environment variable. The downloads
+    still go through the same code in Webots (web URL, download manager, asset cache), only the server changes.
+    """
+    directory = os.path.join(ROOT_FOLDER, 'tests', 'cache', 'test_suite_assets')
+    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(_QuietRequestHandler, directory=directory))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    os.environ[ASSETS_URL_VARIABLE] = f'http://127.0.0.1:{server.server_address[1]}'
+    return server
+
+
+def stop_assets_server(server):
+    server.shutdown()
+    server.server_close()
+    os.environ.pop(ASSETS_URL_VARIABLE, None)
 
 
 def update_cache_urls(revert=False):

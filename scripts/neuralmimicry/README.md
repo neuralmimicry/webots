@@ -70,11 +70,13 @@ This is in upstream's test code and is left as it is in the fork. The aarch64 su
 
 On R2025a (run 48839687197, 11 Dec 2026), every test passed, but the rendering group missed the "1234 ... 1235" port warning and `test_suite.py` never exited after `Test suite complete`.
 
-### Known issue: two x86_64 tests that fail together (open)
+### Known issue: `cache/cache.wbt` failing on some x86_64 runners (fixed)
 
-`api/robot_window_html` (timeout) and `cache/cache.wbt` (test 1, wrong texture colour, then timeout) failed together in two of the first four x86_64 runs on R2025a (11 Dec 2026). Both passed on re-run and locally. Re-run the failed jobs. Suspected cause, not yet verified: both depend on fetches from the internet (robot window page assets, GitHub raw textures).
+`cache/cache.wbt` sometimes failed at test 1 on x86_64 (wrong texture colour, `(165, 193, 221)` instead of `(27, 43, 221)`, then a timeout) and passed on re-run, on R2025a and on R2027a. Cause, verified on 15 Dec 2026 (diagnostic run 49640612418): its controller sets texture and mesh URLs to assets on cyberbotics.com while the simulation runs, and some GitHub-hosted runners cannot open any connection to that server (only AWS us-east-1 runners so far, and GitHub stays reachable from them). Webots pauses the simulation during the download, gives up after 60 seconds (`Cannot download '...', error code: 4: Socket operation timed out`) and removes the texture, and meanwhile the 30 second timeout of the test supervisor expires.
 
-Since R2027a the suite runs with `GITHUB_ACTIONS` set, so it skips `robot_window_html` on Linux as upstream's CI does, and the build image no longer installs a web browser. `cache.wbt` still runs.
+`test_suite.py` now serves these two assets from `tests/cache/test_suite_assets` with a local HTTP server during the cache group, and gives its URL to the controller in `WEBOTS_TEST_SUITE_ASSETS_URL` (without that variable, the controller still downloads them from cyberbotics.com). The downloads go through the same Webots code as before.
+
+`api/robot_window_html`, which failed together with it on R2025a, is skipped on Linux since R2027a: the suite runs with `GITHUB_ACTIONS` set, as upstream's CI does, and the build image no longer installs a web browser.
 
 ## Selecting this build in simulation_environment
 
