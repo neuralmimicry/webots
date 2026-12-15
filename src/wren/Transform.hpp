@@ -45,8 +45,13 @@ namespace wren {
     int computeChildCount() const override;
     void setMatrixDirty() const override {
       TransformNode::setMatrixDirty();
+      // In a chain of N nested transforms moved one after the other, e.g. the solids of a robot after a physics step,
+      // flagging the whole subtree every time costs O(N^2) node visits, see mAreDescendantsMatrixDirty.
+      if (mAreDescendantsMatrixDirty)
+        return;
       for (const Node *n : mChildren)
         n->setMatrixDirty();
+      mAreDescendantsMatrixDirty = true;
     }
 
   protected:
