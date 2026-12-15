@@ -1263,6 +1263,11 @@ void WbSceneTree::updateValue() {
 }
 
 void WbSceneTree::refreshItems() {
+  // the items are not painted in a minimized window (see WbMainWindow::event()): do not lay them out again either, they are
+  // refreshed at the first GUI refresh after the window is restored
+  if (window()->isMinimized())
+    return;
+
   if (mModel && mModel->rootItem() && WbSimulationState::instance()->isPaused()) {
     mModel->updateAllSceneTreeValues();
   } else if (mSelectedItem && mSelectedItem->isDataRefreshNeeded()) {

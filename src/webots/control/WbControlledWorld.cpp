@@ -492,7 +492,6 @@ QStringList WbControlledWorld::activeControllersNames() const {
 }
 
 void WbControlledWorld::waitForRobotWindowIfNeededAndCompleteStep() {
-  disconnect(this, SLOT(waitForRobotWindowIfNeededAndCompleteStep()));
   const int controllersCount = mControllers.size();
   for (int i = 0; i < controllersCount; ++i) {
     const WbController *controller = mControllers[i];

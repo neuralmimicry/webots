@@ -1005,6 +1005,12 @@ void WbMainWindow::simulationQuit(int exitStatus) {
 bool WbMainWindow::event(QEvent *event) {
   if (mSimulationView && event->type() == QEvent::ScreenChangeInternal)
     mSimulationView->internalScreenChangedCallback();
+  else if (event->type() == QEvent::WindowStateChange)
+    // Nobody sees the widgets of a minimized window, so do not paint them. A window manager stops exposing a minimized
+    // window, but without one (e.g. Webots started with --minimize under Xvfb), the window stays exposed and the scene
+    // tree, the console and the toolbars were painted at every GUI refresh. The 3D view is not a widget and is not
+    // affected, and the widgets are painted again as soon as the window is restored.
+    setUpdatesEnabled(!isMinimized());
   return QMainWindow::event(event);
 }
 
