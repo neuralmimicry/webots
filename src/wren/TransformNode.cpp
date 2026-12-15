@@ -78,6 +78,7 @@ namespace wren {
     mMatrix[3][2] = mPositionAbsolute.z;
 
     mIsMatrixDirty = false;
+    mAreDescendantsMatrixDirty = false;
   }
 
   const glm::mat4 TransformNode::relativeMatrix() const {
@@ -95,6 +96,7 @@ namespace wren {
   }
 
   TransformNode::TransformNode() :
+    mAreDescendantsMatrixDirty(false),
     mIsMatrixDirty(false),
     mMatrix(gMat4Identity),
     mPositionAbsolute(gVec3Zeros),
@@ -107,6 +109,7 @@ namespace wren {
 
   TransformNode::TransformNode(TransformNode *source) :
     Node(source),
+    mAreDescendantsMatrixDirty(false),
     mIsMatrixDirty(source->mIsMatrixDirty),
     mPositionRelative(source->mPositionRelative),
     mOrientationRelative(source->mOrientationRelative),

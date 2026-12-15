@@ -123,6 +123,11 @@ namespace wren {
     explicit TransformNode(TransformNode *source);
     virtual ~TransformNode() override {}
 
+    // Set by Transform::setMatrixDirty() once every node below has been flagged, and cleared with mIsMatrixDirty.
+    // A node below can only be updated through the matrix of its parent, i.e. by updating this node too, so while this
+    // flag is set, all the nodes below are still flagged and flagging them again is useless.
+    mutable bool mAreDescendantsMatrixDirty;
+
   private:
     // May be modified when getting position/scale/orientation/matrix, thus mutable
     mutable bool mIsMatrixDirty;

@@ -36,6 +36,10 @@ namespace wren {
 
     child->setParent(this);
 
+    // the new child and the nodes below it are not necessarily flagged
+    for (const Transform *t = this; t; t = t->parent())
+      t->mAreDescendantsMatrixDirty = false;
+
     setBoundingVolumeDirty();
   }
 
