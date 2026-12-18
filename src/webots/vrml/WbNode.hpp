@@ -345,12 +345,17 @@ protected:
   void finalizeProtoParametersRedirection();
 
 private slots:
-  void notifyFieldChanged();
   void notifyParameterChanged();
   void removeProtoParameterNodeInstance(QObject *node);
 
 private:
   WbNode &operator=(const WbNode &);  // non copyable
+
+  // Called after field f has changed. Connected per field with the field captured, rather than as a slot reading
+  // QObject::sender(): sender() scans every connection into this node, one per field, and dynamic solids change
+  // their velocity fields on every physics step.
+  void notifyFieldChanged(WbField *f);
+  void connectFieldNotification(WbField *field);
 
   QString mUrdfPrefix;
   QString mCurrentStateId;
@@ -363,6 +368,7 @@ private:
   bool mIsCreationCompleted;
   bool mInsertionCompleted;  // true if the current node is already added to the parent field
   QList<WbField *> mFields;
+  QList<QMetaObject::Connection> mFieldNotifications;  // mFieldNotifications[i] reports changes of mFields[i]
 
   // DEF/USE mechanism
   QString mDefName;  // for DEF nodes
