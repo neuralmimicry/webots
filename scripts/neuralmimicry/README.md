@@ -42,6 +42,27 @@ podman run --rm --network=none -v "$PWD/..:/w" -w /w/webots/tests -e WEBOTS_HOME
 
 Run `xvfb-run` under a shell, as above, and not as the container's PID 1: as PID 1, it never gets the ready signal from Xvfb.
 
+## Physics on several threads (`WEBOTS_ODE_ISLAND_THREADS`)
+
+ODE splits the world at every step into islands: groups of bodies linked by joints and contacts. Robots that do not touch each other are separate islands. Upstream ODE steps the islands one after the other on the simulation thread. With the environment variable `WEBOTS_ODE_ISLAND_THREADS=N`, set before Webots starts, the fork steps them on up to `N` threads: the simulation thread and `N-1` workers. The default, 1, is upstream's serial stepping.
+
+- **The results are identical to serial stepping, byte for byte.** Each island is stepped by the same code in its own scratch memory, and touches only its own bodies and joints. Whatever islands share is put back in the serial order once all islands are stepped: the notifications that tell the collision spaces which geometries moved (they decide the order of the next contacts), and ODE's messages.
+- It helps worlds with several articulated robots apart from each other: two NAOs, a hexapod and flies, for example. An island needs at least 8 joints to be handed to another thread; a step with fewer such islands than two stays serial. Worlds where a body has a moved callback also stay serial, and so does `dWorldQuickStep`, which draws random numbers.
+- `WorldInfo.optimalThreadCount` above 1 selects ODE's own clustering instead, which splits the world into regions of space, and was slower than one thread on our shared world. Leave it at 1 when using island threads: a clustered step takes the island workers only when no other cluster holds them.
+
+`src/ode/tests/island_threads.sh`, run from a built checkout, steps a world of colliding robots on 1, 2 and 4 threads and checks that the results match. `build.sh` runs it after building ODE, so every build, CI's included, fails if they differ.
+
+## Making up for late real-time steps (`WEBOTS_REALTIME_CATCHUP_MS`)
+
+In real-time mode, upstream Webots starts the steps from a periodic timer at the basic time step. Time lost by a late step is never made up for: the timer drops a tick that is more than one period late, and a tick that comes while a step waits for its controllers is taken by that step. A world whose steps take 7 ms on average with a basic time step of 8 ms ran at 0.87 of real time in real-time mode, though it reached 1.1 in fast mode.
+
+With `WEBOTS_REALTIME_CATCHUP_MS=W`, set before Webots starts, step `n` is due at `t0 + n * basicTimeStep` on a monotonic clock. A step that ends after the next one is due is followed by that step at once, until the simulation is back on time; a step is never started before it is due. The default, 0 or unset, keeps the periodic timer.
+
+- **`W` bounds the catch-up.** A step more than `W` milliseconds late starts a new schedule from now instead, so a stall (loading, a slow controller, a host that froze for 2 s) never causes a burst of steps. Any change of mode (pause, step, fast, reset, reload), a restart after waiting for an extern controller and a change of the basic time step also start a new schedule.
+- While catching up, the simulation runs as fast as it does in fast mode, so it can make up for lost time only if its steps are faster than real time on average.
+- The physics is unchanged: catching up changes when steps run, not what they compute.
+- Simulated sound is computed from the simulation time, so microphones hear the same samples. A web viewer plays the streamed sound from a jitter buffer of 0.15 s and resynchronises, with an audible skip, when more than 0.6 s is queued (`AcousticListener.js`), so `W` up to about 0.45 s cannot overflow it; 100 to 200 ms is a good value. Updates of the 3D view and of the multimedia stream are limited by wall-clock time, so catching up sends no extra frames.
+
 ## Ubuntu 26.04
 
 The 24.04 tarballs link Ubuntu 24.04's libraries, among them `libassimp.so.5`, which 26.04 does not have (it ships assimp 6 and Qt 6.10), so they do not run natively on 26.04. For a host that runs 26.04 natively, such as sm00, build in a 26.04 image:

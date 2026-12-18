@@ -80,6 +80,12 @@ private:
   WbPhysicsPlugin *mPhysicsPlugin;
   QTimer *mTimer;
   double mOldTimeStep;
+  // WEBOTS_REALTIME_CATCHUP_MS > 0: in real-time mode, each step is due at a fixed wall-clock time, so that a late step is
+  // made up for by the next ones instead of slowing the simulation down (see scheduleNextRealTimeStep())
+  const qint64 mRealTimeCatchUp;  // [ns] how late a step may be and still be made up for, 0: periodic step timer
+  QElapsedTimer mRealTimeClock;   // monotonic
+  qint64 mRealTimeDeadline;       // [ns] on mRealTimeClock: when the next step is due, negative: no schedule yet
+  void scheduleNextRealTimeStep(double timeStep);
   QVector<WbNode *> mAddedNode;  // list of nodes added since the simulation started
 
   void storeLastSaveTime() override;
@@ -87,6 +93,7 @@ private:
   void propagateBoundingObjectMaterialUpdate(bool onMenuAction);
 
 private slots:
+  void realTimeStepTimeout();
   void removeNodeFromAddedNodeList(const QObject *node);
   void propagateBoundingObjectUpdate() { propagateBoundingObjectMaterialUpdate(false); }
   void updateRandomSeed();

@@ -182,8 +182,8 @@ WbNode::WbNode(const QString &modelName, const QString &worldPath, WbTokenizer *
   if (tokenizer)
     readFields(tokenizer, worldPath);
 
-  foreach (const WbField *const f, mFields)
-    connect(f, &WbField::valueChanged, this, &WbNode::notifyFieldChanged);
+  foreach (WbField *const f, mFields)
+    connectFieldNotification(f);
 
   gParent = parentNode();
 }
@@ -213,7 +213,7 @@ WbNode::WbNode(const WbNode &other) :
   foreach (const WbField *f, other.fields()) {
     WbField *copy = new WbField(*f, this);
     mFields.append(copy);
-    connect(copy, &WbField::valueChanged, this, &WbNode::notifyFieldChanged);
+    connectFieldNotification(copy);
   }
 
   // copy parameters
@@ -681,11 +681,12 @@ void WbNode::resetUseAncestorFlag() {
     n->resetUseAncestorFlag();
 }
 
-// called after any field of this node has changed
-void WbNode::notifyFieldChanged() {
-  // this is the changed field
-  WbField *const f = static_cast<WbField *>(sender());
+void WbNode::connectFieldNotification(WbField *field) {
+  mFieldNotifications.append(connect(field, &WbField::valueChanged, this, [this, field]() { notifyFieldChanged(field); }));
+}
 
+// called after any field of this node has changed
+void WbNode::notifyFieldChanged(WbField *f) {
   WbField *const pf = this->parentField();
   if (pf && pf->parameter() && isProtoParameterNode())
     emit pf->parentNode()->parameterChanged(pf);
@@ -2198,9 +2199,9 @@ WbNode *WbNode::findNode(int &index, WbNode *root) {
 }
 
 void WbNode::disconnectFieldNotification(const WbValue *value) {
-  foreach (const WbField *f, mFields) {
-    if (f->value() == value)
-      disconnect(f, &WbField::valueChanged, this, &WbNode::notifyFieldChanged);
+  for (int i = 0; i < mFields.size(); ++i) {
+    if (mFields[i]->value() == value)
+      disconnect(mFieldNotifications[i]);
   }
 }
 

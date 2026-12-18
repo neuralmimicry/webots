@@ -38,6 +38,8 @@ chmod +x scripts/install/linux_system_dependencies.sh
 stamp() { echo "### $(date -u +%FT%TZ) $*"; }
 # dependencies (system packages), ODE, glad, wren, Webots core
 stamp webots_target; make -j"$N" webots_target
+# WEBOTS_ODE_ISLAND_THREADS must give the serial results byte for byte
+stamp ode island threads; src/ode/tests/island_threads.sh
 # libController, libCppController, webots-controller launcher (Java and MATLAB skip themselves without their SDKs;
 # the Python API in lib/controller/python is pure Python on top of libController)
 stamp controller; make -j"$N" -C src/controller release
