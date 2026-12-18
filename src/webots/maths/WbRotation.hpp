@@ -27,6 +27,7 @@
 #include <QtCore/QStringList>
 
 #include <cassert>
+#include <cmath>
 
 class WbRotation {
 public:
@@ -64,7 +65,7 @@ public:
   // set |axis| = 1.0
   void normalizeAxis();
 
-  // normalize angle between 0 and 2*pi
+  // normalize angle between -pi and pi
   void normalizeAngle();
 
   // normalize axis and angle
@@ -159,12 +160,25 @@ inline void WbRotation::normalizeAxis() {
   }
 }
 
-// returns an angle value lying in [-pi, pi]
+// returns an angle value lying in [-pi, pi]: an angle above pi ends in (-pi, pi], one below -pi in [-pi, pi).
+// In constant time: an angle of millions of radians (a heading accumulated over a long run) took millions of
+// iterations of the former subtraction loop, which never ended for an infinite angle. Non-finite angles are left as
+// they are. For |angle| <= 3*pi the result is bit-identical to one subtraction of 2*pi (exact by Sterbenz's lemma, as
+// std::remainder is); beyond, it is the exact remainder rather than the loop's accumulated rounding.
 inline void WbRotation::normalizeAngle() {
-  while (mAngle < -M_PI)
-    mAngle += 2.0 * M_PI;
-  while (mAngle > M_PI)
-    mAngle -= 2.0 * M_PI;
+  if ((mAngle >= -M_PI && mAngle <= M_PI) || !std::isfinite(mAngle))
+    return;
+  const bool fromAbove = mAngle > M_PI;
+  // std::remainder gives a zero the sign of the angle, where the loop gave +0: adding +0 turns -0 into +0 and leaves
+  // every other value unchanged
+  double reduced = std::remainder(mAngle, 2.0 * M_PI) + 0.0;
+  // std::remainder breaks a tie (an odd multiple of pi) towards the even quotient, where the loop gave +pi from
+  // above and -pi from below
+  if (fromAbove && reduced == -M_PI)
+    reduced = M_PI;
+  else if (!fromAbove && reduced == M_PI)
+    reduced = -M_PI;
+  mAngle = reduced;
 }
 
 inline bool WbRotation::almostEquals(const WbRotation &r, double tolerance = WbPrecision::DOUBLE_EQUALITY_TOLERANCE) const {
