@@ -25,8 +25,24 @@
 #include "objects.h"
 #include "joints/joint.h"
 #include "util.h"
+#include "error.h"
 
+#include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <cstdlib>
+#include <mutex>
 #include <new>
+#include <thread>
+#include <vector>
+#ifdef __linux__
+#include <pthread.h>
+#endif
+
+// Set on a thread that steps islands in parallel: dxStepBody then leaves the geom notifications (dGeomMoved) to
+// the caller, which issues them afterwards in the serial order. They reorder the geoms in their spaces, which
+// decides the order of the next collision pass and so of its contact joints.
+static thread_local bool defer_geom_notifications = false;
 
 #define dMIN(A,B)  ((A)>(B) ? (B) : (A))
 #define dMAX(A,B)  ((B)>(A) ? (B) : (A))
@@ -331,13 +347,15 @@ void dxStepBody (dxBody *b, dReal h)
     dNormalize4 (b->q);
     dQtoR (b->q,b->posr.R);
 
-    // notify all attached geoms that this body has moved
-    for (dxGeom *geom = b->geom; geom; geom = dGeomGetBodyNext (geom))
-        dGeomMoved (geom);
+    if (!defer_geom_notifications) {
+        // notify all attached geoms that this body has moved
+        for (dxGeom *geom = b->geom; geom; geom = dGeomGetBodyNext (geom))
+            dGeomMoved (geom);
 
-    // notify the user
-    if (b->moved_callback != NULL) {
-        b->moved_callback(b);
+        // notify the user
+        if (b->moved_callback != NULL) {
+            b->moved_callback(b);
+        }
     }
 
     // damping
@@ -530,8 +548,250 @@ static size_t BuildIslandsAndEstimateStepperMemoryRequirements(
 // bodies will not be included in the simulation. disabled bodies are
 // re-enabled if they are found to be part of an active island.
 
+//****************************************************************************
+// Island-parallel stepping
+//
+// WEBOTS_ODE_ISLAND_THREADS=N (default 1) steps the islands of dWorldStep on up to N threads: the calling thread
+// and N-1 persistent workers. Every island is stepped by the same code, in its own stepper arena laid out exactly
+// as the serial arena, and touches only its own bodies and joints, so each island's result is bit-identical to the
+// serial one. What islands share is put back in the serial order on the calling thread once all are stepped: the
+// geom notifications of dxStepBody, and the messages raised while stepping. Worlds with a body moved callback, and
+// steps with fewer than two islands worth a thread, stay serial.
+
+namespace {
+
+// Islands with fewer joints than this are cheaper to step than to hand to another thread.
+const unsigned int kMinIslandJointsForThread = 8;
+
+unsigned int IslandThreadsFromEnvironment()
+{
+    const char *value = getenv("WEBOTS_ODE_ISLAND_THREADS");
+    if (value == NULL || *value == '\0') return 1;
+    char *end = NULL;
+    long threads = strtol(value, &end, 10);
+    if (end == value || *end != '\0' || threads < 1) {
+        dMessage(0, "WEBOTS_ODE_ISLAND_THREADS=\"%s\" is not a positive integer: islands are stepped serially", value);
+        return 1;
+    }
+    return threads > 64 ? 64 : (unsigned int)threads;
+}
+
+struct IslandJob
+{
+    dxWorld *world;
+    dReal stepSize;
+    dstepper_fn_t stepper;
+    dxBody *const *body;
+    dxJoint *const *joint;
+    const unsigned int *sizes;              // body count, joint count per island
+    const size_t *bodyOffset;               // first body of each island in body
+    const size_t *jointOffset;              // first joint of each island in joint
+    const size_t *order;                    // islands, most joints first
+    dxCapturedMessages *const *messages;    // per island
+    size_t count;
+    std::atomic<size_t> next;
+};
+
+class IslandThreadPool
+{
+public:
+    // NULL when islands are stepped serially.
+    static IslandThreadPool *Instance()
+    {
+        // Never destroyed: workers stay blocked on the pool until the process exits.
+        static IslandThreadPool *const pool = Create();
+        return pool;
+    }
+
+    unsigned int Participants() const { return m_workerCount + 1; }
+
+    // One world at a time: a step that finds the pool busy (ode_MT steps cluster worlds on several threads) runs
+    // serially.
+    bool TryAcquire() { return m_busy.try_lock(); }
+    void Release() { m_busy.unlock(); }
+
+    // Per-island scratch, kept between steps. Only valid while the pool is acquired.
+    std::vector<size_t> bodyOffset, jointOffset, order;
+    std::vector<dxCapturedMessages *> messages;
+
+    // Steps every island of job: workers use their own arenas (grown to arenaSize), the caller callerArena.
+    // Returns false, having stepped nothing, if a worker arena cannot be allocated.
+    bool Run(IslandJob &job, dxWorldProcessMemArena *callerArena, size_t arenaSize)
+    {
+        for (unsigned int i = 0; i < m_workerCount; ++i) {
+            dxWorldProcessMemArena *arena = m_arenas[i];
+            if (arena == NULL || arena->GetMemorySize() < arenaSize) {
+                arena = dxWorldProcessMemArena::ReallocateMemArena(arena, arenaSize, &g_WorldProcessMallocMemoryManager,
+                                                                   1.0f, 0);
+                m_arenas[i] = arena;
+                if (arena == NULL) return false;
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_job = &job;
+            m_remaining = m_workerCount;
+            ++m_generation;
+        }
+        m_wake.notify_all();
+        Work(job, callerArena);
+        std::unique_lock<std::mutex> lock(m_mutex);
+        m_done.wait(lock, [this] { return m_remaining == 0; });
+        m_job = NULL;
+        return true;
+    }
+
+private:
+    explicit IslandThreadPool(unsigned int workerCount):
+        m_workerCount(workerCount), m_arenas(workerCount, (dxWorldProcessMemArena *)NULL), m_job(NULL),
+        m_generation(0), m_remaining(0)
+    {
+        for (unsigned int i = 0; i < workerCount; ++i)
+            std::thread(&IslandThreadPool::WorkerLoop, this, i).detach();
+    }
+
+    static IslandThreadPool *Create()
+    {
+        unsigned int threads = IslandThreadsFromEnvironment();
+        return threads > 1 ? new IslandThreadPool(threads - 1) : NULL;
+    }
+
+    static void Work(IslandJob &job, dxWorldProcessMemArena *arena)
+    {
+        defer_geom_notifications = true;
+        for (;;) {
+            size_t n = job.next.fetch_add(1, std::memory_order_relaxed);
+            if (n >= job.count) break;
+            size_t island = job.order[n];
+            dxCaptureThreadMessages(job.messages[island]);
+            BEGIN_STATE_SAVE(arena, stepperstate) {
+                job.stepper(arena, job.world, job.body + job.bodyOffset[island], job.sizes[2 * island],
+                            job.joint + job.jointOffset[island], job.sizes[2 * island + 1], job.stepSize);
+            } END_STATE_SAVE(arena, stepperstate);
+            dxCaptureThreadMessages(NULL);
+        }
+        defer_geom_notifications = false;
+    }
+
+    void WorkerLoop(unsigned int index)
+    {
+#ifdef __linux__
+        char name[16];
+        snprintf(name, sizeof(name), "ode-island-%u", index + 1);
+        pthread_setname_np(pthread_self(), name);
+#endif
+        unsigned long seen = 0;
+        for (;;) {
+            IslandJob *job;
+            dxWorldProcessMemArena *arena;
+            {
+                std::unique_lock<std::mutex> lock(m_mutex);
+                m_wake.wait(lock, [this, seen] { return m_generation != seen; });
+                seen = m_generation;
+                job = m_job;
+                arena = m_arenas[index];
+            }
+            Work(*job, arena);
+            std::lock_guard<std::mutex> lock(m_mutex);
+            if (--m_remaining == 0) m_done.notify_one();
+        }
+    }
+
+    const unsigned int m_workerCount;
+    std::vector<dxWorldProcessMemArena *> m_arenas;
+    std::mutex m_busy;
+    std::mutex m_mutex;
+    std::condition_variable m_wake, m_done;
+    IslandJob *m_job;
+    unsigned long m_generation;
+    unsigned int m_remaining;
+};
+
+// Steps the islands on the island thread pool. Returns false, having stepped nothing, when they should be
+// stepped serially instead.
+bool ProcessIslandsInParallel(dxWorld *world, const dxWorldProcessIslandsInfo &islandsInfo, dReal stepSize,
+                              dstepper_fn_t stepper, dxWorldProcessMemArena *stepperarena)
+{
+    const size_t islandcount = islandsInfo.GetIslandsCount();
+    if (islandcount < 2) return false;
+    IslandThreadPool *pool = IslandThreadPool::Instance();
+    if (pool == NULL) return false;
+
+    const unsigned int *sizes = islandsInfo.GetIslandSizes();
+    unsigned int heavy = 0;
+    for (size_t i = 0; i < islandcount && heavy < 2; ++i)
+        if (sizes[2 * i + 1] >= kMinIslandJointsForThread) ++heavy;
+    if (heavy < 2) return false;
+
+    if (!pool->TryAcquire()) return false;
+
+    dxBody *const *body = islandsInfo.GetBodiesArray();
+    dxJoint *const *joint = islandsInfo.GetJointsArray();
+    std::vector<size_t> &bodyOffset = pool->bodyOffset, &jointOffset = pool->jointOffset, &order = pool->order;
+    bodyOffset.resize(islandcount);
+    jointOffset.resize(islandcount);
+    order.resize(islandcount);
+    size_t bodytotal = 0, jointtotal = 0;
+    for (size_t i = 0; i < islandcount; ++i) {
+        bodyOffset[i] = bodytotal;
+        jointOffset[i] = jointtotal;
+        order[i] = i;
+        bodytotal += sizes[2 * i];
+        jointtotal += sizes[2 * i + 1];
+    }
+
+    // A moved callback would run after the body's damping instead of before it: keep such worlds serial.
+    for (size_t i = 0; i < bodytotal; ++i) {
+        if (body[i]->moved_callback != NULL) {
+            pool->Release();
+            return false;
+        }
+    }
+
+    // Biggest islands first, so that the last island to finish is a small one. The order only balances the
+    // threads: each island's result does not depend on it.
+    std::stable_sort(order.begin(), order.end(), [sizes](size_t a, size_t b) {
+        return sizes[2 * a + 1] > sizes[2 * b + 1];
+    });
+
+    std::vector<dxCapturedMessages *> &messages = pool->messages;
+    while (messages.size() < islandcount) messages.push_back(dxCreateCapturedMessages());
+    for (size_t i = 0; i < islandcount; ++i) dxClearCapturedMessages(messages[i]);
+
+    IslandJob job;
+    job.world = world;
+    job.stepSize = stepSize;
+    job.stepper = stepper;
+    job.body = body;
+    job.joint = joint;
+    job.sizes = sizes;
+    job.bodyOffset = &bodyOffset[0];
+    job.jointOffset = &jointOffset[0];
+    job.order = &order[0];
+    job.messages = &messages[0];
+    job.count = islandcount;
+    job.next.store(0, std::memory_order_relaxed);
+
+    if (!pool->Run(job, stepperarena, stepperarena->GetMemorySize())) {
+        pool->Release();
+        return false;
+    }
+
+    // What the serial loop does between and within islands, in its order: each island's messages, and every
+    // stepped body's geom notifications (the bodies are stored island after island).
+    for (size_t i = 0; i < islandcount; ++i) dxReplayCapturedMessages(messages[i]);
+    for (size_t i = 0; i < bodytotal; ++i)
+        for (dxGeom *geom = body[i]->geom; geom; geom = dGeomGetBodyNext(geom))
+            dGeomMoved(geom);
+
+    pool->Release();
+    return true;
+}
+
+} // namespace
+
 void dxProcessIslands (dxWorld *world, const dxWorldProcessIslandsInfo &islandsInfo,
-  dReal stepSize, dstepper_fn_t stepper)
+  dReal stepSize, dstepper_fn_t stepper, bool islandsindependent)
 {
   const unsigned int sizeelements = 2;
 
@@ -547,6 +807,9 @@ void dxProcessIslands (dxWorld *world, const dxWorldProcessIslandsInfo &islandsI
   dxJoint *const *joint = islandsInfo.GetJointsArray();
 
   dxWorldProcessMemArena *stepperarena = context->GetStepperMemArena();
+
+  if (islandsindependent && ProcessIslandsInParallel(world, islandsInfo, stepSize, stepper, stepperarena))
+    return;
 
   dxBody *const *bodystart = body;
   dxJoint *const *jointstart = joint;

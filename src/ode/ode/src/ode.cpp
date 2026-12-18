@@ -1776,7 +1776,7 @@ int dWorldStep (dWorldID w, dReal stepsize)
   dxWorldProcessIslandsInfo islandsinfo;
   if (dxReallocateWorldProcessContext (w, islandsinfo, stepsize, &dxEstimateStepMemoryRequirements))
   {
-    dxProcessIslands (w, islandsinfo, stepsize, &dInternalStepIsland);
+    dxProcessIslands (w, islandsinfo, stepsize, &dInternalStepIsland, true);
 
     result = true;
   }

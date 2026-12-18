@@ -254,7 +254,12 @@ typedef void (*dstepper_fn_t) (dxWorldProcessMemArena *memarena,
         dxWorld *world, dxBody * const *body, unsigned int nb,
         dxJoint * const *_joint, unsigned int _nj, dReal stepsize);
 
-void dxProcessIslands (dxWorld *world, const dxWorldProcessIslandsInfo &islandsinfo, dReal stepsize, dstepper_fn_t stepper);
+// islandsindependent: the stepper touches nothing outside the island it is given (other than dxStepBody's
+// geom notifications) and draws no random numbers, so islands may be stepped on parallel threads with results
+// identical to the serial order. True for dWorldStep; false for dWorldQuickStep, whose constraint reordering
+// uses ODE's global random generator.
+void dxProcessIslands (dxWorld *world, const dxWorldProcessIslandsInfo &islandsinfo, dReal stepsize, dstepper_fn_t stepper,
+                       bool islandsindependent = false);
 
 typedef size_t (*dmemestimate_fn_t) (dxBody * const *body, unsigned int nb,
                                      dxJoint * const *_joint, unsigned int _nj);

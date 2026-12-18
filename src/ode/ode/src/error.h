@@ -78,4 +78,16 @@
 #define dAASSERT(a) dUASSERT(a,"Bad argument(s)")
 #define dSASSERT(e)  static_assert(e, #e)
 
+// Messages (dMessage) raised on a thread that captures them are stored instead of reaching the message handler,
+// so that a caller stepping islands on several threads can replay them on its own thread in the serial order.
+// Errors and internal errors (dError, dDebug) are fatal and are never captured.
+struct dxCapturedMessages;
+dxCapturedMessages *dxCreateCapturedMessages();
+void dxDestroyCapturedMessages(dxCapturedMessages *messages);
+void dxClearCapturedMessages(dxCapturedMessages *messages);
+// Captures this thread's messages into messages (NULL stops capturing).
+void dxCaptureThreadMessages(dxCapturedMessages *messages);
+// Passes the captured messages to the message handler, in the order they were raised, on the calling thread.
+void dxReplayCapturedMessages(const dxCapturedMessages *messages);
+
 #endif

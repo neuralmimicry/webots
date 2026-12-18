@@ -23,10 +23,68 @@
 #include <ode/odeconfig.h>
 #include <ode/error.h>
 #include "config.h"
+#include "error.h"
+
+#include <string>
+#include <utility>
+#include <vector>
 
 static dMessageFunction *error_function = 0;
 static dMessageFunction *debug_function = 0;
 static dMessageFunction *message_function = 0;
+
+struct dxCapturedMessages
+{
+    std::vector<std::pair<int, std::string> > messages;
+};
+
+static thread_local dxCapturedMessages *captured_messages = 0;
+
+dxCapturedMessages *dxCreateCapturedMessages()
+{
+    return new dxCapturedMessages();
+}
+
+void dxDestroyCapturedMessages(dxCapturedMessages *messages)
+{
+    delete messages;
+}
+
+void dxClearCapturedMessages(dxCapturedMessages *messages)
+{
+    messages->messages.clear();
+}
+
+void dxCaptureThreadMessages(dxCapturedMessages *messages)
+{
+    captured_messages = messages;
+}
+
+// Stores the message when this thread captures messages; returns false otherwise.
+static bool captureMessage (int num, const char *msg, va_list ap)
+{
+    if (!captured_messages) return false;
+    va_list size_ap;
+    va_copy (size_ap, ap);
+    int size = vsnprintf (NULL, 0, msg, size_ap);
+    va_end (size_ap);
+    std::string text;
+    if (size > 0) {
+        std::vector<char> buffer ((size_t)size + 1);
+        vsnprintf (&buffer[0], buffer.size(), msg, ap);
+        text.assign (&buffer[0], (size_t)size);
+    }
+    captured_messages->messages.push_back (std::make_pair (num, text));
+    return true;
+}
+
+static void replayMessage (int num, const char *msg, ...);
+
+void dxReplayCapturedMessages(const dxCapturedMessages *messages)
+{
+    for (size_t i = 0; i < messages->messages.size(); ++i)
+        replayMessage (messages->messages[i].first, "%s", messages->messages[i].second.c_str());
+}
 
 extern "C" void dSetErrorHandler (dMessageFunction *fn)
 {
@@ -100,7 +158,8 @@ extern "C" void dMessage (int num, const char *msg, ...)
 {
     va_list ap;
     va_start (ap,msg);
-    if (message_function) message_function (num,msg,ap);
+    if (captureMessage (num,msg,ap)) {}
+    else if (message_function) message_function (num,msg,ap);
     else printMessage (num,"ODE Message",msg,ap);
     va_end (ap);
 }
@@ -156,9 +215,20 @@ extern "C" void dMessage (int num, const char *msg, ...)
 {
     va_list ap;
     va_start (ap,msg);
-    if (message_function) message_function (num,msg,ap);
+    if (captureMessage (num,msg,ap)) {}
+    else if (message_function) message_function (num,msg,ap);
     else printMessage (num,"ODE Message",msg,ap);
     va_end (ap);
 }
 
 #endif
+
+// The message handler, or the platform default, for a message replayed on the stepping thread.
+static void replayMessage (int num, const char *msg, ...)
+{
+    va_list ap;
+    va_start (ap,msg);
+    if (message_function) message_function (num,msg,ap);
+    else printMessage (num,"ODE Message",msg,ap);
+    va_end (ap);
+}
