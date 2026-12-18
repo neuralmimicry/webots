@@ -46,6 +46,27 @@
 
 #include <cassert>
 
+// WEBOTS_REALTIME_CATCHUP_MS: how late a real-time step may be and still be made up for, in milliseconds (0 or unset: the
+// step timer is periodic, as in upstream Webots)
+static qint64 realTimeCatchUpWindow() {
+  static qint64 window = -1;  // [ns]
+  if (window < 0) {
+    window = 0;
+    const QByteArray value = qgetenv("WEBOTS_REALTIME_CATCHUP_MS");
+    if (!value.isEmpty()) {
+      bool ok = false;
+      const double ms = value.toDouble(&ok);
+      if (ok && ms >= 0.0 && ms <= 60000.0)
+        window = qRound64(ms * 1e6);
+      else
+        WbLog::warning(QObject::tr("Invalid WEBOTS_REALTIME_CATCHUP_MS value '%1' (expected 0 to 60000 milliseconds): "
+                                   "real-time steps are not made up for.")
+                         .arg(QString::fromLocal8Bit(value)));
+    }
+  }
+  return window;
+}
+
 WbSimulationWorld *WbSimulationWorld::instance() {
   return static_cast<WbSimulationWorld *>(WbWorld::instance());
 }
@@ -56,6 +77,8 @@ WbSimulationWorld::WbSimulationWorld(WbTokenizer *tokenizer) :
   mOdeContext(new WbOdeContext()),  // create ODE worlds and spaces
   mPhysicsPlugin(NULL),
   mTimer(new QTimer(this)),
+  mRealTimeCatchUp(realTimeCatchUpWindow()),
+  mRealTimeDeadline(-1),
   mSimulationHasRunAfterSave(false) {
   if (mWorldLoadingCanceled)
     return;
@@ -128,7 +151,11 @@ WbSimulationWorld::WbSimulationWorld(WbTokenizer *tokenizer) :
     log->stopMeasure(WbPerformanceLog::LOADING);
 
   mTimer->setTimerType(Qt::PreciseTimer);
-  connect(mTimer, &QTimer::timeout, this, &WbSimulationWorld::triggerStepFromTimer);
+  if (mRealTimeCatchUp > 0) {
+    mRealTimeClock.start();
+    connect(mTimer, &QTimer::timeout, this, &WbSimulationWorld::realTimeStepTimeout);
+  } else
+    connect(mTimer, &QTimer::timeout, this, &WbSimulationWorld::triggerStepFromTimer);
   const WbSimulationState *const s = WbSimulationState::instance();
   connect(s, &WbSimulationState::rayTracingEnabled, this, &WbSimulationWorld::rayTracingEnabled);
   connect(s, &WbSimulationState::modeChanged, this, &WbSimulationWorld::modeChanged);
@@ -185,8 +212,10 @@ void WbSimulationWorld::step() {
 
   const double timeStep = basicTimeStep();
 
+  if (mRealTimeCatchUp > 0 && WbSimulationState::instance()->isRealTime())
+    scheduleNextRealTimeStep(timeStep);
   // Update the timer's timestep if it's been changed
-  if (timeStep != mOldTimeStep && WbSimulationState::instance()->isRealTime()) {
+  else if (timeStep != mOldTimeStep && WbSimulationState::instance()->isRealTime()) {
     mOldTimeStep = timeStep;
     mTimer->start(timeStep);
   }
@@ -274,14 +303,48 @@ void WbSimulationWorld::step() {
   }
 }
 
+void WbSimulationWorld::scheduleNextRealTimeStep(double timeStep) {
+  // The periodic step timer drops the ticks which come while a step is late (QTimer reschedules a tick missed by more
+  // than one period from now, and a tick which comes while a step waits for a controller is absorbed by that step), so
+  // the time lost is never made up for. Instead, the step n of a schedule is due at t0 + n * timeStep: a late step is
+  // followed by the next one immediately, until the simulation is on time again. A step later than the catch-up window
+  // (first step, long stall) starts a new schedule instead, so that there is never a burst of steps; any change of mode
+  // (pause, step, fast, reset, reload) and of the basic time step starts a new schedule too.
+  const qint64 now = mRealTimeClock.nsecsElapsed();
+  if (timeStep != mOldTimeStep) {
+    mOldTimeStep = timeStep;
+    mRealTimeDeadline = -1;
+  }
+  if (mRealTimeDeadline < 0 || now - mRealTimeDeadline > mRealTimeCatchUp)
+    mRealTimeDeadline = now;  // this step is on time
+  mRealTimeDeadline += qRound64(timeStep * 1e6);
+  // the timer starts the next step when it is due, never earlier, or as soon as possible if it is already due
+  const qint64 wait = mRealTimeDeadline - now;
+  mTimer->start(wait > 0 ? static_cast<int>((wait + 999999) / 1000000) : 0);
+}
+
+void WbSimulationWorld::realTimeStepTimeout() {
+  // in real-time mode, the single-shot timer is armed for the next step by scheduleNextRealTimeStep(): until then, e.g.
+  // while this step waits for a controller, it polls at the basic time step like the periodic timer
+  if (mTimer->isSingleShot())
+    mTimer->start(static_cast<int>(basicTimeStep()));
+  triggerStepFromTimer();
+}
+
 void WbSimulationWorld::pauseStepTimer() {
   mTimer->stop();
 }
 
 void WbSimulationWorld::restartStepTimer() {
   const WbSimulationState::Mode mode = WbSimulationState::instance()->mode();
-  if (!mTimer->isActive() && (mode == WbSimulationState::REALTIME || mode == WbSimulationState::FAST))
-    mTimer->start();
+  if (!mTimer->isActive() && (mode == WbSimulationState::REALTIME || mode == WbSimulationState::FAST)) {
+    if (mRealTimeCatchUp > 0 && mode == WbSimulationState::REALTIME) {
+      // stopped while waiting for an extern controller: a new real-time schedule starts at the next step
+      mRealTimeDeadline = -1;
+      mTimer->start(static_cast<int>(basicTimeStep()));
+    } else
+      mTimer->start();
+  }
 }
 
 void WbSimulationWorld::slowDownFastStepTimer() {
@@ -306,6 +369,16 @@ void WbSimulationWorld::modeChanged() {
   const double timeStep = basicTimeStep();
 
   const WbSimulationState::Mode mode = WbSimulationState::instance()->mode();
+  if (mRealTimeCatchUp > 0) {
+    // the next real-time step starts a new schedule
+    mRealTimeDeadline = -1;
+    if (mode != WbSimulationState::REALTIME && mTimer->isSingleShot()) {
+      // leaving the real-time mode: the periodic timer, at the basic time step if it keeps running (step mode)
+      mTimer->setSingleShot(false);
+      if (mTimer->isActive())
+        mTimer->start(timeStep);
+    }
+  }
   switch (mode) {
     case WbSimulationState::PAUSE:
       mTimer->stop();
@@ -321,6 +394,8 @@ void WbSimulationWorld::modeChanged() {
       WbSoundEngine::setPause(false);
       WbSoundEngine::setMute(WbPreferences::instance()->value("Sound/mute").toBool());
       mOldTimeStep = timeStep;
+      if (mRealTimeCatchUp > 0)
+        mTimer->setSingleShot(true);  // armed for each step by scheduleNextRealTimeStep()
       mTimer->start(timeStep);
       break;
     case WbSimulationState::FAST:
